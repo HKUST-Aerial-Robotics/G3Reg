@@ -1,60 +1,43 @@
-# Installation Instructions
+# Installation
 
-```shell
-git clone https://github.com/HKUST-Aerial-Robotics/G3Reg
-cd G3Reg
+G3Reg requires a C++17 compiler with OpenMP, CMake 3.15 or later, Eigen 3,
+yaml-cpp, and glog. The nearest-neighbor index uses the bundled nanoflann
+headers. The default registration pipeline uses GEM, PAGOR, and the native
+Gaussian GNC-TLS solver with Levenberg–Marquardt.
+
+## Native build on Ubuntu 22.04
+
+```sh
+sudo apt-get install build-essential cmake ninja-build libeigen3-dev libgoogle-glog-dev libyaml-cpp-dev
+cmake -S . -B build -G Ninja
+cmake --build build -j 4
 ```
+
+The executables are in `bin/`. The demos write PCDs and an interactive HTML
+preview. See [Demo](demo.md) and [Benchmarks](benchmarks.md).
 
 ## Docker
 
-You can use Docker to simplify the installation process and avoid manual dependency management.
+From the repository root, build the development image and compile G3Reg.
 
-```shell
-docker build -t g3reg .
-xhost +local:root
-docker run -it \
-    -v "$(pwd)":/root/G3Reg \
-    -v /tmp/.X11-unix:/tmp/.X11-unix \
-    -w /root/G3Reg \
-    -e DISPLAY=$DISPLAY \
-    g3reg bash
+```sh
+docker build -t g3reg - < Dockerfile
+docker run --rm -v "$PWD:/G3Reg" g3reg sh -c 'cmake -S . -B build-docker -G Ninja && cmake --build build-docker -j 4'
 ```
 
-This will start a container with all dependencies pre-installed and mount your current project directory into the container.
+Run the Linux executables in the same environment used to build them. The
+examples resolve configuration paths relative to the source directory used at
+configure time.
 
-## Manual Installation (Without Docker)
+## Optional 3DMAC comparison
 
-**a. Install packages from ubuntu source.**
+The 3DMAC benchmark backend requires igraph 0.9.9. Install that version and
+configure with `-DG3REG_WITH_3DMAC=ON`. Set `CMAKE_PREFIX_PATH` if igraph is
+installed outside the default search paths.
 
-```shell
-sudo apt install libboost-dev libyaml-cpp-dev libomp-dev libtbb-dev
-```
+## C++ API
 
-**b. Follow the official guidance to install [GTSAM-4.1.1](https://github.com/borglab/gtsam/releases/tag/4.1.1), [PCL-1.10](https://github.com/PointCloudLibrary/pcl/releases/tag/pcl-1.10.0), [GLOG](https://github.com/google/glog).**
-
-> **Note**:
->
-> - `GTSAM-4.2` is not compatible with `Eigen-3.4.0`. Use a version below 3.4.0, such as `Eigen-3.3.7`.
-> - `PCL-1.11` and later versions remove support for `boost::make_shared` in favor of `std::make_shared`, which is not compatible with this project. Use a version below 1.11, such as `PCL-1.10`.
-> - To install the PCL visualization module, install VTK and Qt before installing PCL.
-
-**c. Install iGraph 0.9.9 (To support [3DMAC](https://github.com/zhangxy0517/3D-Registration-with-Maximal-Cliques))**
-
-```shell
-sudo apt-get install flex bison
-git clone https://github.com/igraph/igraph.git
-cd igraph
-git checkout 0.9.9
-mkdir build && cd build
-cmake ..
-make -j4
-sudo make install
-```
-
-## Build and Compile
-
-```shell
-mkdir build && cd build
-cmake ..
-make -j4
-```
+Link to `G3REG::g3reg` when adding G3Reg as a CMake subdirectory. Pass
+`g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr` into the registration API.
+The pointer alias uses `std::shared_ptr`. The standalone pose solvers are
+declared in `utils/opt_utils.h`.

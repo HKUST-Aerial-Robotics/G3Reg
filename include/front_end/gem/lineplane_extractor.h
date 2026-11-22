@@ -13,13 +13,9 @@
 
 #include <Eigen/Core>
 
-#include <pcl/point_types.h>
-#include <pcl/point_cloud.h>
-#include <pcl/sample_consensus/ransac.h>
-#include <pcl/sample_consensus/sac_model_line.h>
-#include <pcl/sample_consensus/sac_model_cylinder.h>
+#include "cloud/point_cloud.h"
+#include "cloud/filters.h"
 
-#include <pcl/segmentation/extract_clusters.h>
 #include "dataset/kitti_utils.h"
 #include "gemodel.h"
 #include "voxel.h"
@@ -41,7 +37,7 @@ namespace g3reg {
 
         ~PLCExtractor() = default;
 
-        void ExtractFeature(const pcl::PointCloud<pcl::PointXYZ>::Ptr &sem_cloud,
+        void ExtractFeature(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &sem_cloud,
                             std::vector<LineFeature::Ptr> &line_features,
                             std::vector<SurfaceFeature::Ptr> &surface_features,
                             std::vector<ClusterFeature::Ptr> &cluster_features);

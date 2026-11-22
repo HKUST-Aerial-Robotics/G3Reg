@@ -5,11 +5,8 @@
 #include <string>
 #include <vector>
 #include <Eigen/Dense>
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
+#include "cloud/point_cloud.h"
 #include <igraph/igraph.h>
-#include <pcl/common/transforms.h>
-#include <pcl/common/io.h>
 #include "front_end/gem/ellipsoid.h"
 
 namespace mac_reg {
@@ -22,8 +19,8 @@ namespace mac_reg {
         typedef struct {
             int src_index;
             int des_index;
-            pcl::PointXYZ src;
-            pcl::PointXYZ des;
+            g3reg::cloud::PointXYZ src;
+            g3reg::cloud::PointXYZ des;
             Eigen::Vector3f src_norm;
             Eigen::Vector3f des_norm;
             Eigen::Matrix3f covariance_src, covariance_des;                    //创建3×3协方差矩阵存储对象
@@ -67,7 +64,7 @@ namespace mac_reg {
 
             while (!feof(corr)) {
                 Corre_3DMatch t;
-                pcl::PointXYZ src, des;
+                g3reg::cloud::PointXYZ src, des;
                 fscanf(corr, "%f %f %f %f %f %f\n", &src.x, &src.y, &src.z, &des.x, &des.y, &des.z);
                 t.src = src;
                 t.des = des;
@@ -85,12 +82,12 @@ namespace mac_reg {
 
         Eigen::MatrixXf Graph_construction(std::vector<Corre_3DMatch> &correspondence, bool sc2);
 
-        void post_refinement(pcl::PointCloud<pcl::PointXYZ>::Ptr &src_corr_pts,
-                             pcl::PointCloud<pcl::PointXYZ>::Ptr &des_corr_pts,
+        void post_refinement(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &src_corr_pts,
+                             g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &des_corr_pts,
                              Eigen::Matrix4d &initial, double &best_score, double inlier_thresh, int iterations,
                              const std::string &metric);
 
-        double Distance(pcl::PointXYZ &A, pcl::PointXYZ &B);
+        double Distance(g3reg::cloud::PointXYZ &A, g3reg::cloud::PointXYZ &B);
 
         static bool compare_vote_score(const Vote &v1, const Vote &v2) {
             return v1.score > v2.score;
@@ -108,11 +105,11 @@ namespace mac_reg {
                                     node_cliques *result, std::vector<int> &remain, int num_node, int est_num);
 
         double
-        evaluation_trans(std::vector<Corre_3DMatch> &Match, pcl::PointCloud<pcl::PointXYZ>::Ptr &src_corr_pts,
-                         pcl::PointCloud<pcl::PointXYZ>::Ptr &des_corr_pts, double weight_thresh,
+        evaluation_trans(std::vector<Corre_3DMatch> &Match, g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &src_corr_pts,
+                         g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &des_corr_pts, double weight_thresh,
                          Eigen::Matrix4d &trans, double metric_thresh);
 
-        void weight_SVD(pcl::PointCloud<pcl::PointXYZ>::Ptr &src_pts, pcl::PointCloud<pcl::PointXYZ>::Ptr &des_pts,
+        void weight_SVD(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &src_pts, g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &des_pts,
                         Eigen::VectorXd &weights, double weight_threshold,
                         Eigen::Matrix4d &trans_Mat);
     };

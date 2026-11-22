@@ -71,7 +71,7 @@ namespace clique_solver {
          * @param graph
          * @return a vector of indices of cliques
          */
-        std::vector<int> findMaxClique(Graph graph, int lower_bound = 0);
+        std::vector<int> findMaxClique(const Graph &graph, int lower_bound = 0);
 
     private:
         Graph graph_;

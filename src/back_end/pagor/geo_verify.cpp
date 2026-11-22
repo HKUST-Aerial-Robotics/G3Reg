@@ -4,10 +4,11 @@
 ** email: zqiaoac@connect.ust.hk
 **/
 #include "back_end/pagor/geo_verify.h"
-#include <pcl/search/kdtree.h>
+#include "cloud/point_cloud.h"
+#include "cloud/kdtree.h"
+#include "cloud/pcd.h"
 #include "nanoflann/KDTreeVectorOfVectorsAdaptor.h"
 #include "robot_utils/lie_utils.h"
-#include <pcl/io/pcd_io.h>
 
 using namespace g3reg;
 
@@ -133,8 +134,8 @@ std::pair<bool, Eigen::Matrix4d> GeometryVerify(const VoxelMap &voxel_map_src,
     return std::make_pair(best_pair.first < INFINITY, best_pair.second);
 }
 
-std::pair<bool, Eigen::Matrix4d> PlaneVerify(typename pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                                             typename pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+std::pair<bool, Eigen::Matrix4d> PlaneVerify(typename g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                                             typename g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                                              const std::vector<Eigen::Matrix4d> &candidates) {
     VoxelMap voxel_map_src, voxel_map_tgt;
     cutCloud(*src_cloud, FeatureType::None, config.plane_resolution, voxel_map_src);
@@ -159,31 +160,31 @@ std::pair<bool, Eigen::Matrix4d> PlaneVerify(typename pcl::PointCloud<pcl::Point
     return best_pose;
 }
 
-Eigen::Matrix4d GeometryVerify(typename pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                               typename pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+Eigen::Matrix4d GeometryVerify(typename g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                               typename g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                                const std::vector<Eigen::Matrix4d> &candidates) {
 
     if (candidates.size() == 1) {
         return candidates[0];
     }
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud_down(new pcl::PointCloud<pcl::PointXYZ>);
-    pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud_down(new pcl::PointCloud<pcl::PointXYZ>);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud_down(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud_down(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
     double voxel_size = config.plane_resolution;
     voxelize(src_cloud, src_cloud_down, voxel_size);
     voxelize(tgt_cloud, tgt_cloud_down, voxel_size);
 
     // compute the chamfer distance
-    pcl::search::KdTree<pcl::PointXYZ>::Ptr tree(new pcl::search::KdTree<pcl::PointXYZ>);
+    g3reg::cloud::KdTree<g3reg::cloud::PointXYZ>::Ptr tree(new g3reg::cloud::KdTree<g3reg::cloud::PointXYZ>);
     tree->setInputCloud(tgt_cloud_down);
 
     Eigen::Matrix4d best_pose = Eigen::Matrix4d::Identity();
     float threshold = voxel_size * 2;
     double best_score = INFINITY;
-    pcl::PointCloud<pcl::PointXYZ>::Ptr transformed_src(new pcl::PointCloud<pcl::PointXYZ>);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr transformed_src(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
     for (auto tf: candidates) {
         double total_residual = 0.0, dist;
-        pcl::transformPointCloud(*src_cloud_down, *transformed_src, tf);
+        g3reg::cloud::transformPointCloud(*src_cloud_down, *transformed_src, tf);
         for (int i = 0; i < transformed_src->size(); ++i) {
             std::vector<int> pointIdxNKNSearch;
             std::vector<float> pointNKNSquaredDistance;

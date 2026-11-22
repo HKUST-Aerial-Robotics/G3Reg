@@ -8,7 +8,7 @@
 #define SRC_GEM_MATCHING_H
 
 #include <Eigen/Core>
-#include <boost/shared_ptr.hpp>
+#include <memory>
 #include "robot_utils/eigen_types.h"
 
 namespace g3reg {
@@ -16,7 +16,7 @@ namespace g3reg {
 
     class GEM {
     public:
-        typedef boost::shared_ptr<GEM> Ptr;
+        typedef std::shared_ptr<GEM> Ptr;
 
         GEM(std::string metric) : metric(metric) {}
 

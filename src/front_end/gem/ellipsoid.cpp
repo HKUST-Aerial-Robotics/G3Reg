@@ -1,3 +1,5 @@
+#include "cloud/features.h"
+#include "cloud/kdtree.h"
 /**
 ** Created by Zhijian QIAO.
 ** UAV Group, Hong Kong University of Science and Technology
@@ -8,8 +10,7 @@
 #include <thread>
 #include "utils/config.h"
 #include "robot_utils/algorithms.h"
-#include <pcl/features/fpfh.h>
-#include <pcl/features/fpfh_omp.h>
+#include "cloud/point_cloud.h"
 #include "front_end/gem/gem_matching.h"
 
 namespace g3reg {
@@ -18,41 +19,34 @@ namespace g3reg {
     computeFPFHFeatures(std::vector<std::vector<g3reg::QuadricFeature::Ptr>> &ellipsoids,
                         double neighborhood_radius = 20.0) {
         // Intermediate variables
-        pcl::PointCloud<pcl::Normal>::Ptr normals(new pcl::PointCloud<pcl::Normal>);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr input_cloud(new pcl::PointCloud<pcl::PointXYZ>);
-        pcl::PointCloud<pcl::FPFHSignature33>::Ptr descriptors(new pcl::PointCloud<pcl::FPFHSignature33>());
+        g3reg::cloud::PointCloud<g3reg::cloud::Normal>::Ptr normals(new g3reg::cloud::PointCloud<g3reg::cloud::Normal>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr input_cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::FPFHSignature33>::Ptr descriptors(new g3reg::cloud::PointCloud<g3reg::cloud::FPFHSignature33>());
 
         // Estimate normals
         for (int i = 0; i < ellipsoids.size(); ++i) {
             for (int j = 0; j < ellipsoids[i].size(); ++j) {
                 FeatureType type = ellipsoids[i][j]->type();
                 Eigen::Vector3d center = ellipsoids[i][j]->center();
-                input_cloud->push_back(pcl::PointXYZ(center(0), center(1), center(2)));
+                input_cloud->push_back(g3reg::cloud::PointXYZ(center(0), center(1), center(2)));
                 if (type == FeatureType::Plane) {
                     Eigen::Vector3d normal = ellipsoids[i][j]->normal();
-                    normals->push_back(pcl::Normal(normal(0), normal(1), normal(2)));
+                    normals->push_back(g3reg::cloud::Normal(normal(0), normal(1), normal(2)));
                 } else if (type == FeatureType::Line) {
                     Eigen::Vector3d direction = ellipsoids[i][j]->direction();
-                    normals->push_back(pcl::Normal(direction(0), direction(1), direction(2)));
+                    normals->push_back(g3reg::cloud::Normal(direction(0), direction(1), direction(2)));
                 } else if (type == FeatureType::Cluster) {
                     Eigen::Vector3d normal = ellipsoids[i][j]->normal();
-                    normals->push_back(pcl::Normal(normal(0), normal(1), normal(2)));
+                    normals->push_back(g3reg::cloud::Normal(normal(0), normal(1), normal(2)));
                 }
             }
         }
 
-        // Estimate FPFH
-        pcl::FPFHEstimationOMP<pcl::PointXYZ, pcl::Normal, pcl::FPFHSignature33> fpfh_estimation;
-        fpfh_estimation.setInputCloud(input_cloud);
-        fpfh_estimation.setInputNormals(normals);
-        pcl::search::KdTree<pcl::PointXYZ>::Ptr kdtree(new pcl::search::KdTree<pcl::PointXYZ>);
-        fpfh_estimation.setSearchMethod(kdtree);
-        fpfh_estimation.setRadiusSearch(neighborhood_radius);
-        fpfh_estimation.compute(*descriptors);
+        *descriptors = g3reg::cloud::computeFPFH(input_cloud, *normals, neighborhood_radius);
 
         std::vector<std::vector<Eigen::VectorXd>> descriptors_vec(ellipsoids.size());
         int idx = 0;
-        int size_descriptor = (*descriptors)[0].descriptorSize();
+        const int size_descriptor = g3reg::cloud::FPFHSignature33::descriptorSize();
         for (int i = 0; i < ellipsoids.size(); ++i) {
             descriptors_vec[i].resize(ellipsoids[i].size());
             for (int j = 0; j < ellipsoids[i].size(); ++j) {
@@ -75,7 +69,7 @@ namespace g3reg {
         return Eigen::Matrix<int, 3, 1>(x, y, z);
     }
 
-    double distancePCL(pcl::PointXYZ &p1, pcl::PointXYZ &p2, Eigen::Vector3d &axis, FeatureType type) {
+    double featureDistance(g3reg::cloud::PointXYZ &p1, g3reg::cloud::PointXYZ &p2, Eigen::Vector3d &axis, FeatureType type) {
         Eigen::Vector3d delta = (p1.getVector3fMap().cast<double>() - p2.getVector3fMap().cast<double>());
         if (type == FeatureType::Line) {
             return ((Eigen::Matrix3d::Identity() - axis * axis.transpose()) * delta).norm();
@@ -84,12 +78,12 @@ namespace g3reg {
         }
     }
 
-// Assuming that PointT is a type that represents a 3D point, e.g., pcl::PointXYZ
+// Assuming that PointT is a type that represents a 3D point, e.g., g3reg::cloud::PointXYZ
     std::vector<DescMap>
-    computeHashDesc(pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud, std::vector<Eigen::Vector3d> &normals,
+    computeHashDesc(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud, std::vector<Eigen::Vector3d> &normals,
                     std::vector<FeatureType> labels, double neighborhood_radius = 20.0) {
         // Construct the KDTree
-        pcl::KdTreeFLANN<pcl::PointXYZ> kdtree;
+        g3reg::cloud::KdTree<g3reg::cloud::PointXYZ> kdtree;
         kdtree.setInputCloud(cloud);
 
         // For each point in the cloud
@@ -105,9 +99,9 @@ namespace g3reg {
                 for (size_t j = 0; j < pointIdxRadiusSearch.size(); ++j) {
                     Eigen::Vector3d vec = cloud->points[pointIdxRadiusSearch[j]].getVector3fMap().cast<double>() -
                                           cloud->points[i].getVector3fMap().cast<double>();
-                    double dist1 = distancePCL(cloud->points[pointIdxRadiusSearch[j]], cloud->points[i], normals[i],
+                    double dist1 = featureDistance(cloud->points[pointIdxRadiusSearch[j]], cloud->points[i], normals[i],
                                                labels[i]);
-                    double dist2 = distancePCL(cloud->points[pointIdxRadiusSearch[j]], cloud->points[i],
+                    double dist2 = featureDistance(cloud->points[pointIdxRadiusSearch[j]], cloud->points[i],
                                                normals[pointIdxRadiusSearch[j]], labels[pointIdxRadiusSearch[j]]);
                     double angle = std::acos(normals[i].dot(normals[pointIdxRadiusSearch[j]])) / M_PI * 180.0;
 
@@ -124,8 +118,8 @@ namespace g3reg {
 //                for (size_t j = 0; j < pointIdxRadiusSearch.size(); ++j) {
 //                    for (size_t k = j + 1; k < pointIdxRadiusSearch.size(); ++k) {
 //                        Eigen::Vector3d vec = cloud->points[pointIdxRadiusSearch[j]].getVector3fMap().cast<double>() - cloud->points[pointIdxRadiusSearch[k]].getVector3fMap().cast<double>();
-//                        double dist1 = distancePCL(cloud->points[pointIdxRadiusSearch[j]], cloud->points[pointIdxRadiusSearch[k]], normals[pointIdxRadiusSearch[k]], labels[pointIdxRadiusSearch[k]]);
-//                        double dist2 = distancePCL(cloud->points[pointIdxRadiusSearch[j]], cloud->points[pointIdxRadiusSearch[k]], normals[pointIdxRadiusSearch[j]], labels[pointIdxRadiusSearch[j]]);
+//                        double dist1 = featureDistance(cloud->points[pointIdxRadiusSearch[j]], cloud->points[pointIdxRadiusSearch[k]], normals[pointIdxRadiusSearch[k]], labels[pointIdxRadiusSearch[k]]);
+//                        double dist2 = featureDistance(cloud->points[pointIdxRadiusSearch[j]], cloud->points[pointIdxRadiusSearch[k]], normals[pointIdxRadiusSearch[j]], labels[pointIdxRadiusSearch[j]]);
 //                        double angle = std::acos(normals[pointIdxRadiusSearch[j]].dot(normals[pointIdxRadiusSearch[k]])) / M_PI * 180.0;
 //
 //                        Eigen::Vector3i hash_val = Desc2Key(Eigen::Vector3d(std::max(dist1, dist2), std::min(dist1, dist2), angle));
@@ -144,8 +138,8 @@ namespace g3reg {
         return hash_desc;
     }
 
-    void EllipsoidMatcher::extractFeatures(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                                           pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud) {
+    void EllipsoidMatcher::extractFeatures(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                                           g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud) {
 
         robot_utils::TicToc extract_timer;
         std::thread src_thread([&src_cloud, this]() {
@@ -191,12 +185,12 @@ namespace g3reg {
                 }
             }
         } else if (config.assoc_method == "hash_desc") {
-            pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud(new pcl::PointCloud<pcl::PointXYZ>());
+            g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>());
             std::vector<Eigen::Vector3d> src_normals;
             std::vector<FeatureType> src_labels;
             for (int i = 0; i < src_ellipsoids_vec_.size(); ++i) {
                 for (int j = 0; j < src_ellipsoids_vec_[i].size(); ++j) {
-                    pcl::PointXYZ pt;
+                    g3reg::cloud::PointXYZ pt;
                     pt.getVector3fMap() = src_ellipsoids_vec_[i][j]->center().cast<float>();
                     src_cloud->push_back(pt);
                     src_normals.push_back(src_ellipsoids_vec_[i][j]->normal());
@@ -204,12 +198,12 @@ namespace g3reg {
                 }
             }
             std::vector<DescMap> src_voxel_map = computeHashDesc(src_cloud, src_normals, src_labels);
-            pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud(new pcl::PointCloud<pcl::PointXYZ>());
+            g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>());
             std::vector<Eigen::Vector3d> tgt_normals;
             std::vector<FeatureType> tgt_labels;
             for (int i = 0; i < tgt_ellipsoids_vec_.size(); ++i) {
                 for (int j = 0; j < tgt_ellipsoids_vec_[i].size(); ++j) {
-                    pcl::PointXYZ pt;
+                    g3reg::cloud::PointXYZ pt;
                     pt.getVector3fMap() = tgt_ellipsoids_vec_[i][j]->center().cast<float>();
                     tgt_cloud->push_back(pt);
                     tgt_normals.push_back(tgt_ellipsoids_vec_[i][j]->normal());
@@ -324,8 +318,8 @@ namespace g3reg {
         return;
     }
 
-    clique_solver::Association EllipsoidMatcher::matching(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                                                          pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+    clique_solver::Association EllipsoidMatcher::matching(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                                                          g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                                                           std::vector<clique_solver::GraphVertex::Ptr> &src_nodes,
                                                           std::vector<clique_solver::GraphVertex::Ptr> &tgt_nodes) {
         robot_utils::TicToc tic_toc;

@@ -1,3 +1,4 @@
+#include <iomanip>
 #include <iostream>
 #include <string>
 #include <Eigen/Core>
@@ -37,9 +38,9 @@ int main(int argc, char **argv) {
 //#pragma omp parallel for
     for (auto &item: items) {
 
-        pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq,
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq,
                                                                                  item.src_idx);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq,
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq,
                                                                                  item.tgt_idx);
         FeatureMetric metric = FrontEndEval(src_cloud, tgt_cloud, std::make_tuple(item.seq, item.src_idx, item.tgt_idx),
                                             item.pose);

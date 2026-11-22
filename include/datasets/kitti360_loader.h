@@ -7,10 +7,9 @@
 #ifndef SRC_KITTI360_LOADER_H
 #define SRC_KITTI360_LOADER_H
 
-#include <pcl/io/pcd_io.h>
-#include <pcl/point_types.h>
-#include <pcl/point_cloud.h>
-#include <boost/format.hpp>
+#include "cloud/point_cloud.h"
+#include "cloud/pcd.h"
+#include "dataset/paths.h"
 #include "dataloader.h"
 #include <robot_utils/lie_utils.h>
 
@@ -37,11 +36,11 @@ public:
         }
     }
 
-    void deskew(pcl::PointCloud<pcl::PointXYZ>::Ptr cloud, Eigen::Vector3d rho, Eigen::Vector3d t) {
+    void deskew(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud, Eigen::Vector3d rho, Eigen::Vector3d t) {
 #pragma omp parallel for
         for (int i = 0; i < cloud->size(); ++i) {
             double vx, vy, vz, s, rx, ry, rz, tx, ty, tz, theta, kx, ky, kz, ct, st, kv;
-            pcl::PointXYZ &pt = cloud->points[i];
+            g3reg::cloud::PointXYZ &pt = cloud->points[i];
             vx = pt.x, vy = pt.y, vz = pt.z;
             s = 0.5 * std::atan2(vy, vx) / M_PI;
             rx = s * rho[0], ry = s * rho[1], rz = s * rho[2];
@@ -61,12 +60,11 @@ public:
         }
     }
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) {
-        std::string file_name = boost::str(
-                boost::format("%s/data_3d_raw/2013_05_28_drive_%04d_sync/velodyne_points/data/%010d.bin") %
-                dataset_root % seq % i);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) {
+        std::string file_name = dataset_root + "/data_3d_raw/" + robot_utils::kitti360DriveName(seq) +
+                                "/velodyne_points/data/" + robot_utils::paddedIndex(i, 10) + ".bin";
         robot_utils::TicToc t;
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud = kitti_utils::ReadCloudXYZ(file_name);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud = kitti_utils::ReadCloudXYZ(file_name);
         Eigen::Matrix4d ego_motion = getEgoMotion(seq, i);
         if ((ego_motion - Eigen::Matrix4d::Identity()).norm() > 0.1) {
             Eigen::Matrix3d R = ego_motion.block<3, 3>(0, 0);
@@ -78,8 +76,7 @@ public:
     }
 
     void LoadLiDARPoses(std::string dataset_root, int seq) {
-        std::string pose_file = boost::str(
-                boost::format("%s/data_poses/2013_05_28_drive_%04d_sync/poses.txt") % dataset_root % seq);
+        std::string pose_file = dataset_root + "/data_poses/" + robot_utils::kitti360DriveName(seq) + "/poses.txt";
         std::ifstream file(pose_file);
         if (!file.is_open()) {
             throw std::runtime_error("Could not open file " + pose_file);
@@ -111,10 +108,8 @@ public:
     }
 
     Eigen::Matrix4d getLidarToIMU(std::string dataset_root) {
-        std::string calib_cam_to_pose_file = boost::str(
-                boost::format("%s/calibration/calib_cam_to_pose.txt") % dataset_root);
-        std::string calib_cam_to_velo_file = boost::str(
-                boost::format("%s/calibration/calib_cam_to_velo.txt") % dataset_root);
+        std::string calib_cam_to_pose_file = dataset_root + "/calibration/calib_cam_to_pose.txt";
+        std::string calib_cam_to_velo_file = dataset_root + "/calibration/calib_cam_to_velo.txt";
         Eigen::Matrix4d calib_cam_to_pose = Eigen::Matrix4d::Identity();
         Eigen::Matrix4d calib_cam_to_velo = Eigen::Matrix4d::Identity();
         std::ifstream file(calib_cam_to_pose_file);

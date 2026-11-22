@@ -15,9 +15,8 @@
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues>
 
-#include <pcl/point_types.h>
-#include <pcl/point_cloud.h>
-#include <pcl/filters/voxel_grid.h>
+#include "cloud/point_cloud.h"
+#include "cloud/filters.h"
 
 #include "utils/config.h"
 #include "robot_utils/eigen_types.h"
@@ -61,7 +60,7 @@ inline std::ostream &operator<<(std::ostream &os, const FeatureType &type) {
 }
 
 template<typename PointT, typename T>
-void solveCovMat(const pcl::PointCloud<PointT> &cloud, Eigen::Matrix<T, 3, 1> &mu,
+void solveCovMat(const g3reg::cloud::PointCloud<PointT> &cloud, Eigen::Matrix<T, 3, 1> &mu,
                  Eigen::Matrix<T, 3, 3> &cov) {
     mu.setZero();
     cov.setZero();
@@ -78,7 +77,7 @@ void solveCovMat(const pcl::PointCloud<PointT> &cloud, Eigen::Matrix<T, 3, 1> &m
 
 namespace g3reg_utils {
     template<typename PointT, typename T>
-    void solveCenter(const pcl::PointCloud<PointT> &cloud, Eigen::Matrix<T, 3, 1> &mu) {
+    void solveCenter(const g3reg::cloud::PointCloud<PointT> &cloud, Eigen::Matrix<T, 3, 1> &mu) {
         mu.setZero();
         Eigen::Matrix<T, 3, 1> point;
         auto N = cloud.size();
@@ -144,7 +143,7 @@ public:
         instance_id = -1;
     }
 
-    const pcl::PointCloud<pcl::PointXYZ>::Ptr cloud() const {
+    const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud() const {
         return cloud_.makeShared();
     }
 
@@ -181,11 +180,11 @@ public:
         return sigma_;
     }
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr cloud() {
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud() {
         return cloud_.makeShared();
     }
 
-    void insertPoint(const pcl::PointXYZ &point) {
+    void insertPoint(const g3reg::cloud::PointXYZ &point) {
         cloud_.push_back(point);
     }
 
@@ -238,14 +237,14 @@ private:
     Eigen::Vector3f voxel_size_;
     Eigen::Vector3d center_, normal_, lambda_, direction_;
     Eigen::Matrix3d sigma_, eigen_vectors_; // eigen_vectors_ is in the ascending order of eigenvalues
-    pcl::PointCloud<pcl::PointXYZ> cloud_;
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ> cloud_;
     FeatureType type_;
 };
 
 using VoxelMap = std::unordered_map<VoxelKey, Voxel::Ptr, robot_utils::Vec3dHash>;
 
 template<typename PointT>
-void cutCloud(const pcl::PointCloud<PointT> &cloud, const FeatureType type,
+void cutCloud(const g3reg::cloud::PointCloud<PointT> &cloud, const FeatureType type,
               const Eigen::Vector3f &voxel_size, VoxelMap &voxel_map) {
     for (size_t i = 0; i < cloud.size(); i++) {
         VoxelKey position = point_to_voxel_key(cloud.points[i], voxel_size);
@@ -261,7 +260,7 @@ void cutCloud(const pcl::PointCloud<PointT> &cloud, const FeatureType type,
 }
 
 template<typename PointT>
-void cutCloud(const pcl::PointCloud<PointT> &cloud, const FeatureType type,
+void cutCloud(const g3reg::cloud::PointCloud<PointT> &cloud, const FeatureType type,
               const float &voxel_size, VoxelMap &voxel_map) {
     for (size_t i = 0; i < cloud.size(); i++) {
         VoxelKey position = point_to_voxel_key(cloud.points[i], voxel_size);

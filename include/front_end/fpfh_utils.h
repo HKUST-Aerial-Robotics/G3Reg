@@ -14,11 +14,11 @@
 
 namespace fpfh {
 
-    void Match(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud, pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+    void Match(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud, g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                std::vector<std::pair<int, int>> &corres);
 
     clique_solver::Association
-    matching(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud, pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+    matching(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud, g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
              std::vector<clique_solver::GraphVertex::Ptr> &src_nodes,
              std::vector<clique_solver::GraphVertex::Ptr> &tgt_nodes);
 
@@ -27,7 +27,7 @@ namespace fpfh {
 
 namespace iss_fpfh {
     clique_solver::Association
-    matching(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud, pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+    matching(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud, g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
              std::vector<clique_solver::GraphVertex::Ptr> &src_nodes,
              std::vector<clique_solver::GraphVertex::Ptr> &tgt_nodes);
 }

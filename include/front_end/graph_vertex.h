@@ -8,7 +8,7 @@
 #define SRC_GRAPH_VERTEX_H
 
 #include <Eigen/Dense>
-#include <boost/shared_ptr.hpp>
+#include <memory>
 
 namespace clique_solver {
 
@@ -30,7 +30,7 @@ namespace clique_solver {
     class GraphVertex {
 
     public:
-        using Ptr = boost::shared_ptr<GraphVertex>;
+        using Ptr = std::shared_ptr<GraphVertex>;
 
         GraphVertex() = default;
 
@@ -100,7 +100,23 @@ namespace clique_solver {
 
         Eigen::VectorXd consistent(const GraphVertex &other) override;
 
-        double upper_rho(const Eigen::Matrix3d &cov);
+        struct Difference {
+            double distance;
+            double radius;
+        };
+
+        Difference differenceTo(const EllipseVertex &other) const;
+        int firstConsistentLevel(const Difference &source, const Difference &target) const;
+
+        int firstConsistentDifferenceLevel(const EllipseVertex &source_start, const EllipseVertex &target_end,
+                                           const EllipseVertex &target_start) const;
+
+        static double upper_rho(const Eigen::Matrix3d &cov);
+
+    private:
+        int firstConsistentLevel(const Eigen::Vector3d &source, const Eigen::Vector3d &target,
+                                 const Eigen::Matrix3d &source_cov, const Eigen::Matrix3d &target_cov,
+                                 double source_bound, double target_bound) const;
     };
 
     class PointVertex : public GraphVertex {

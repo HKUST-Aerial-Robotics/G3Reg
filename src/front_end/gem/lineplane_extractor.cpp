@@ -7,12 +7,13 @@
 #include "front_end/graph_vertex.h"
 #include "robot_utils/tic_toc.h"
 #include "front_end/gem/clustering.h"
-#include <pcl/io/pcd_io.h>
+#include "cloud/point_cloud.h"
+#include "cloud/pcd.h"
 #include <unsupported/Eigen/MatrixFunctions>
 
 namespace g3reg {
 
-    void PLCExtractor::ExtractFeature(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud_xyz,
+    void PLCExtractor::ExtractFeature(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud_xyz,
                                       std::vector<LineFeature::Ptr> &line_features,
                                       std::vector<SurfaceFeature::Ptr> &surface_features,
                                       std::vector<ClusterFeature::Ptr> &cluster_features) {
@@ -20,8 +21,8 @@ namespace g3reg {
 
         robot_utils::TicToc t;
         double tSrc, ground_time, plane_time, cluster_time, line_time;
-        pcl::PointCloud<pcl::PointXYZ> cloud_ground;
-        pcl::PointCloud<pcl::PointXYZ> cloud_nonground;
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ> cloud_ground;
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ> cloud_nonground;
         travel::estimateGround(*cloud_xyz, cloud_ground, cloud_nonground, tSrc);
         ground_time = t.toc();
 
@@ -45,7 +46,7 @@ namespace g3reg {
         }
 
         auto voxel_iter = voxel_map.begin();
-        pcl::PointCloud<pcl::PointXYZ>::Ptr other_cloud(new pcl::PointCloud<pcl::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr other_cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         for (; voxel_iter != voxel_map.end(); ++voxel_iter) {
             if (voxel_iter->second->type() != FeatureType::Plane) {
                 *other_cloud += *(voxel_iter->second->cloud());
@@ -135,24 +136,16 @@ namespace g3reg {
                 continue;
             }
 
-            pcl::PointCloud<pcl::PointXYZ>::Ptr cluster_cloud = cluster_feature->cloud();
+            g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cluster_cloud = cluster_feature->cloud();
             // using RANSAC 拟合直线，判断内点率和内点个数是否满足条件
-            pcl::SampleConsensusModelLine<pcl::PointXYZ>::Ptr model_line(
-                    new pcl::SampleConsensusModelLine<pcl::PointXYZ>(cluster_cloud)
-            );
-            pcl::RandomSampleConsensus<pcl::PointXYZ> ransac(model_line);
-            ransac.setDistanceThreshold(0.5);
-            ransac.setMaxIterations(10);
-            ransac.computeModel();
-            std::vector<int> inliers;
-            ransac.getInliers(inliers);
+            const auto inliers = g3reg::cloud::lineRansac(*cluster_cloud, 0.5f, 10);
             double inlier_ratio = (double) inliers.size() / cluster_cloud->size();
             if (inlier_ratio < 0.5 || inliers.size() < 5) {
                 continue;
             }
 
-            pcl::PointCloud<pcl::PointXYZ> pole_line;
-            pcl::copyPointCloud<pcl::PointXYZ>(*cluster_cloud, inliers, pole_line);
+            g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ> pole_line;
+            g3reg::cloud::copyPointCloud<g3reg::cloud::PointXYZ>(*cluster_cloud, inliers, pole_line);
             LineFeature::Ptr feature = LineFeature::Ptr(new LineFeature());
             if (feature->Init(pole_line.makeShared())) {
                 remove_index.push_back(i);

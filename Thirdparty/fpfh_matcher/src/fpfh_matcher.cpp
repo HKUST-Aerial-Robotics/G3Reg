@@ -4,6 +4,7 @@
 ** email: zqiaoac@connect.ust.hk
 **/
 #include "fpfh_matcher.h"
+#include <iostream>
 
 namespace teaser{
 
@@ -90,14 +91,9 @@ namespace teaser{
         int nPti = pointcloud_[fi].size();
         int nPtj = pointcloud_[fj].size();
 
-        ///////////////////////////
-        /// Build FLANNTREE
-        ///////////////////////////
-        KDTree feature_tree_i(flann::KDTreeSingleIndexParams(15));
-        buildKDTree(features_[fi], &feature_tree_i);
-
-        KDTree feature_tree_j(flann::KDTreeSingleIndexParams(15));
-        buildKDTree(features_[fj], &feature_tree_j);
+        KDTree feature_tree_i, feature_tree_j;
+        feature_tree_i.setInputCloud(features_[fi]);
+        feature_tree_j.setInputCloud(features_[fj]);
 
         std::vector<int> corres_K, corres_K2;
         std::vector<float> dis;
@@ -113,10 +109,10 @@ namespace teaser{
         ///////////////////////////
         std::vector<int> i_to_j(nPti, -1);
         for (int j = 0; j < nPtj; j++) {
-            searchKDTree(&feature_tree_i, features_[fj][j], corres_K, dis, 1);
+            feature_tree_i.nearestKSearch((*features_[fj])[j], 1, corres_K, dis);
             int i = corres_K[0];
             if (i_to_j[i] == -1) {
-                searchKDTree(&feature_tree_j, features_[fi][i], corres_K, dis, 1);
+                feature_tree_j.nearestKSearch((*features_[fi])[i], 1, corres_K, dis);
                 int ij = corres_K[0];
                 i_to_j[i] = ij;
             }
@@ -263,38 +259,4 @@ namespace teaser{
         corres_.erase(std::unique(corres_.begin(), corres_.end()), corres_.end());
     }
 
-    template<typename T>
-    void Matcher::buildKDTree(const std::vector<T> &data, Matcher::KDTree *tree) {
-        int rows, dim;
-        rows = (int) data.size();
-        dim = (int) data[0].size();
-        std::vector<float> dataset(rows * dim);
-        flann::Matrix<float> dataset_mat(&dataset[0], rows, dim);
-        for (int i = 0; i < rows; i++)
-            for (int j = 0; j < dim; j++)
-                dataset[i * dim + j] = data[i][j];
-        KDTree temp_tree(dataset_mat, flann::KDTreeSingleIndexParams(15));
-        temp_tree.buildIndex();
-        *tree = temp_tree;
-    }
-
-    template<typename T>
-    void Matcher::searchKDTree(Matcher::KDTree *tree, const T &input, std::vector<int> &indices,
-                      std::vector<float> &dists, int nn) {
-        int rows_t = 1;
-        int dim = input.size();
-
-        std::vector<float> query;
-        query.resize(rows_t * dim);
-        for (int i = 0; i < dim; i++)
-            query[i] = input(i);
-        flann::Matrix<float> query_mat(&query[0], rows_t, dim);
-
-        indices.resize(rows_t * nn);
-        dists.resize(rows_t * nn);
-        flann::Matrix<int> indices_mat(&indices[0], rows_t, nn);
-        flann::Matrix<float> dists_mat(&dists[0], rows_t, nn);
-
-        tree->knnSearch(query_mat, indices_mat, dists_mat, nn, flann::SearchParams(128));
-    }
 }

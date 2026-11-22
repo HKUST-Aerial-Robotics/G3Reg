@@ -55,8 +55,18 @@ Folder structure
 │   ├── data_3d_raw
 │   └── data_poses
 ```
-+ Please update the YAML file by replacing the dataset_root variable with YOUR_PATH. 
-+ You can replace "test_0_10.txt" as "test_10_20.txt" or "test_20_30.txt".
+Set `dataset.dataset_root` in the YAML to the KITTI-360 directory.
+
+Run the default GEM + PAGOR + Gaussian GNC-TLS pipeline on all three splits:
+
+```sh
+for split in 0_10 10_20 20_30; do
+    ./bin/reg_bm configs/kitti360_lc_bm/gem_pagor.yaml "configs/datasets/kitti360_lc/test_${split}.txt"
+done
+```
+
+The other configurations below use the first split as an example.
+
 ```angular2html
 ./bin/reg_bm configs/kitti360_lc_bm/fpfh_3dmac.yaml configs/datasets/kitti360_lc/test_0_10.txt
 ./bin/reg_bm configs/kitti360_lc_bm/fpfh_pagor.yaml configs/datasets/kitti360_lc/test_0_10.txt
@@ -65,7 +75,6 @@ Folder structure
 ./bin/reg_bm configs/kitti360_lc_bm/fpfh_teaser.yaml configs/datasets/kitti360_lc/test_0_10.txt
 
 ./bin/reg_bm configs/kitti360_lc_bm/gem_3dmac.yaml configs/datasets/kitti360_lc/test_0_10.txt
-./bin/reg_bm configs/kitti360_lc_bm/gem_pagor.yaml configs/datasets/kitti360_lc/test_0_10.txt
 ./bin/reg_bm configs/kitti360_lc_bm/gem_quatro.yaml configs/datasets/kitti360_lc/test_0_10.txt
 ./bin/reg_bm configs/kitti360_lc_bm/gem_ransac.yaml configs/datasets/kitti360_lc/test_0_10.txt
 ./bin/reg_bm configs/kitti360_lc_bm/gem_teaser.yaml configs/datasets/kitti360_lc/test_0_10.txt

@@ -9,11 +9,11 @@
 #include "clique_solver/graph.h"
 #include "pmc/pmc.h"
 #include "clique_solver/pmc_solver.h"
-#include <chrono>
+#include <utility>
 
 namespace clique_solver {
 
-    vector<int> clique_solver::MaxCliqueSolver::findMaxClique(clique_solver::Graph graph, int lower_bound) {
+    vector<int> clique_solver::MaxCliqueSolver::findMaxClique(const clique_solver::Graph &graph, int lower_bound) {
 
         // Handle deprecated field
         if (!params_.solve_exactly) {
@@ -35,7 +35,7 @@ namespace clique_solver {
         }
 
         // Use PMC to calculate
-        pmc::pmc_graph G(vertices, edges); // typically takes 0.005 ms
+        pmc::pmc_graph G(std::move(vertices), std::move(edges));
         // upper-bound of max clique
         G.compute_cores();
         int max_core = G.get_max_core(); // typically takes 0.040 ms, get the upper bound of clique size
@@ -60,7 +60,6 @@ namespace clique_solver {
             if (in.lb == in.ub) return C;
 
             if (G.num_vertices() < in.adj_limit) {
-                G.create_adj();
                 pmc::pmcx_maxclique finder(G, in);
                 finder.search_dense(G, C);
             } else {

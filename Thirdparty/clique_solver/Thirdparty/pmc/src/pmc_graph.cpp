@@ -449,24 +449,20 @@ string pmc_graph::get_file_extension(const string& filename) {
 
 
 void pmc_graph::reduce_graph(int* &pruned) {
-    vector<long long> V(vertices.size(),0);
-    vector<int> E;
-    E.reserve(edges.size());
-
-    int start = 0;
+    long long kept = 0;
     for (int i = 0; i < num_vertices(); i++) {
-        start = E.size();
+        const long long begin = vertices[i];
+        vertices[i] = kept;
         if (!pruned[i]) {
-            for (long long j = vertices[i]; j < vertices[i + 1]; j++ ) {
-                if (!pruned[edges[j]])
-                    E.push_back(edges[j]);
+            for (long long j = begin; j < vertices[i + 1]; ++j) {
+                const int neighbor = edges[j];
+                if (!pruned[neighbor])
+                    edges[kept++] = neighbor;
             }
         }
-        V[i] = start;
-        V[i + 1] = E.size();
     }
-    vertices = V;
-    edges = E;
+    vertices.back() = kept;
+    edges.resize(kept);
 }
 
 
@@ -564,15 +560,14 @@ void pmc_graph::degree_bucket_sort(bool desc) {
 
     int v, u, n, md, md_end, start, d, num;
 
-    vector<int> tmp_edges;
+    vector<int> tmp_edges, vert, deg, bin;
     tmp_edges.reserve(edges.size());
 
     for (v = 0; v < num_vertices(); v++) {
 
         n = vertices[v+1] - vertices[v] + 1;
-        vector<int> vert(n);
-        vector<int> pos(n);
-        vector<int> deg(n);
+        vert.resize(n);
+        deg.resize(n);
 
         md = 0;
         for(u=1; u<n; u++) {
@@ -582,7 +577,7 @@ void pmc_graph::degree_bucket_sort(bool desc) {
         }
 
         md_end = md+1;
-        vector < int > bin(md_end,0);
+        bin.assign(md_end, 0);
 
         for (u=1; u < n; u++)  bin[deg[u]]++;
 
@@ -594,9 +589,7 @@ void pmc_graph::degree_bucket_sort(bool desc) {
         }
 
         for (u=1; u<n; u++) {
-            pos[u] = bin[deg[u]];
-            vert[pos[u]] = edges[vertices[v] + (u-1)];
-            bin[deg[u]]++;
+            vert[bin[deg[u]]++] = edges[vertices[v] + (u-1)];
         }
 
         if (desc) {
@@ -611,7 +604,7 @@ void pmc_graph::degree_bucket_sort(bool desc) {
 
     //cout << "[pmc: sorting neighbors]  |E| = " << edges.size();
     //cout << ", |E_sorted| = " << tmp_edges.size() <<endl;
-    edges = tmp_edges;
+    edges.swap(tmp_edges);
 }
 
 

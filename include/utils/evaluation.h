@@ -208,10 +208,10 @@ public:
     }
 };
 
-#include <pcl/point_cloud.h>
+#include "cloud/point_cloud.h"
 
-FeatureMetric FrontEndEval(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                           pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+FeatureMetric FrontEndEval(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                           g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                            std::tuple<int, int, int> pair_info, Eigen::Matrix4d T_gt);
 
 #endif //SRC_EVALUATION_H

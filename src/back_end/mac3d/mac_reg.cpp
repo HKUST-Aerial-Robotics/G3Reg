@@ -169,8 +169,8 @@ namespace mac_reg {
         int max_est_num = INT_MAX;
         find_largest_clique_of_node(Graph, &cliques, correspondence, N_C, remain, total_num, max_est_num);
 
-        pcl::PointCloud<pcl::PointXYZ>::Ptr src_corr_pts(new pcl::PointCloud<pcl::PointXYZ>);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr des_corr_pts(new pcl::PointCloud<pcl::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_corr_pts(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr des_corr_pts(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         for (size_t i = 0; i < correspondence.size(); i++) {
             src_corr_pts->push_back(correspondence[i].src);
             des_corr_pts->push_back(correspondence[i].des);
@@ -238,8 +238,8 @@ namespace mac_reg {
         selected.shrink_to_fit();
         corre_index.clear();
         corre_index.shrink_to_fit();
-        src_corr_pts.reset(new pcl::PointCloud<pcl::PointXYZ>);
-        des_corr_pts.reset(new pcl::PointCloud<pcl::PointXYZ>);
+        src_corr_pts.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        des_corr_pts.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         return best_est;
     }
 
@@ -273,8 +273,8 @@ namespace mac_reg {
         return cmp_score;
     }
 
-    void MaximalCliqueReg::post_refinement(pcl::PointCloud<pcl::PointXYZ>::Ptr &src_corr_pts,
-                                           pcl::PointCloud<pcl::PointXYZ>::Ptr &des_corr_pts,
+    void MaximalCliqueReg::post_refinement(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &src_corr_pts,
+                                           g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &des_corr_pts,
                                            Eigen::Matrix4d &initial, double &best_score, double inlier_thresh,
                                            int iterations,
                                            const std::string &metric) {
@@ -286,8 +286,8 @@ namespace mac_reg {
             weights.resize(pointNum);
             weights.setZero();
             std::vector<int> pred_inlier_index;
-            pcl::PointCloud<pcl::PointXYZ>::Ptr trans(new pcl::PointCloud<pcl::PointXYZ>);
-            pcl::transformPointCloud(*src_corr_pts, *trans, initial);
+            g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr trans(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+            g3reg::cloud::transformPointCloud(*src_corr_pts, *trans, initial);
             for (int j = 0; j < pointNum; j++) {
                 double dist = Distance(trans->points[j], des_corr_pts->points[j]);
                 double w = 1;
@@ -307,26 +307,26 @@ namespace mac_reg {
             } else {
                 pre_score = score;
                 //估计pred_inlier
-                pcl::PointCloud<pcl::PointXYZ>::Ptr pred_src_pts(new pcl::PointCloud<pcl::PointXYZ>);
-                pcl::PointCloud<pcl::PointXYZ>::Ptr pred_des_pts(new pcl::PointCloud<pcl::PointXYZ>);
-                pcl::copyPointCloud(*src_corr_pts, pred_inlier_index, *pred_src_pts);
-                pcl::copyPointCloud(*des_corr_pts, pred_inlier_index, *pred_des_pts);
+                g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr pred_src_pts(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+                g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr pred_des_pts(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+                g3reg::cloud::copyPointCloud(*src_corr_pts, pred_inlier_index, *pred_src_pts);
+                g3reg::cloud::copyPointCloud(*des_corr_pts, pred_inlier_index, *pred_des_pts);
                 weight_pred.resize(pred_inlier_index.size());
                 for (int k = 0; k < pred_inlier_index.size(); k++) {
                     weight_pred[k] = weights[pred_inlier_index[k]];
                 }
                 //weighted_svd
                 weight_SVD(pred_src_pts, pred_des_pts, weight_pred, 0, initial);
-                pred_src_pts.reset(new pcl::PointCloud<pcl::PointXYZ>);
-                pred_des_pts.reset(new pcl::PointCloud<pcl::PointXYZ>);
+                pred_src_pts.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+                pred_des_pts.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
             }
             pred_inlier_index.clear();
-            trans.reset(new pcl::PointCloud<pcl::PointXYZ>);
+            trans.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         }
         best_score = pre_score;
     }
 
-    double MaximalCliqueReg::Distance(pcl::PointXYZ &A, pcl::PointXYZ &B) {
+    double MaximalCliqueReg::Distance(g3reg::cloud::PointXYZ &A, g3reg::cloud::PointXYZ &B) {
         double distance = 0;
         double d_x = (double) A.x - (double) B.x;
         double d_y = (double) A.y - (double) B.y;
@@ -467,12 +467,12 @@ namespace mac_reg {
 
     double
     MaximalCliqueReg::evaluation_trans(std::vector<Corre_3DMatch> &Match,
-                                       pcl::PointCloud<pcl::PointXYZ>::Ptr &src_corr_pts,
-                                       pcl::PointCloud<pcl::PointXYZ>::Ptr &des_corr_pts, double weight_thresh,
+                                       g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &src_corr_pts,
+                                       g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &des_corr_pts, double weight_thresh,
                                        Eigen::Matrix4d &trans, double metric_thresh) {
 
-        pcl::PointCloud<pcl::PointXYZ>::Ptr src_pts(new pcl::PointCloud<pcl::PointXYZ>);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr des_pts(new pcl::PointCloud<pcl::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_pts(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr des_pts(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         std::vector<double> weights;
         for (auto &i: Match) {
             if (i.score >= weight_thresh) {
@@ -490,8 +490,8 @@ namespace mac_reg {
         weight_vec /= weight_vec.maxCoeff();
         weight_vec.setOnes(); // 2023.2.23
         weight_SVD(src_pts, des_pts, weight_vec, 0, trans);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr src_trans(new pcl::PointCloud<pcl::PointXYZ>);
-        pcl::transformPointCloud(*src_corr_pts, *src_trans, trans);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_trans(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        g3reg::cloud::transformPointCloud(*src_corr_pts, *src_trans, trans);
         //Eigen::Matrix4f trans_f = trans.cast<float>();
         //Eigen::Matrix3f R = trans_f.topLeftCorner(3, 3);
         double score = 0.0;
@@ -505,14 +505,14 @@ namespace mac_reg {
                 score += (metric_thresh - dist) * w / metric_thresh;
             }
         }
-        src_pts.reset(new pcl::PointCloud<pcl::PointXYZ>);
-        des_pts.reset(new pcl::PointCloud<pcl::PointXYZ>);
-        src_trans.reset(new pcl::PointCloud<pcl::PointXYZ>);
+        src_pts.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        des_pts.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        src_trans.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         return score;
     }
 
-    void MaximalCliqueReg::weight_SVD(pcl::PointCloud<pcl::PointXYZ>::Ptr &src_pts,
-                                      pcl::PointCloud<pcl::PointXYZ>::Ptr &des_pts, Eigen::VectorXd &weights,
+    void MaximalCliqueReg::weight_SVD(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &src_pts,
+                                      g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &des_pts, Eigen::VectorXd &weights,
                                       double weight_threshold,
                                       Eigen::Matrix4d &trans_Mat) {
         for (size_t i = 0; i < weights.size(); i++) {
@@ -527,22 +527,16 @@ namespace mac_reg {
 
         Identity.setIdentity();
         weight = (weights * ones.transpose()).cwiseProduct(Identity);
-        pcl::ConstCloudIterator<pcl::PointXYZ> src_it(*src_pts);
-        pcl::ConstCloudIterator<pcl::PointXYZ> des_it(*des_pts);
-
-        src_it.reset();
-        des_it.reset();
-        Eigen::Matrix<double, 4, 1> centroid_src, centroid_des;
-        pcl::compute3DCentroid(src_it, centroid_src);
-        pcl::compute3DCentroid(des_it, centroid_des);
-
-        src_it.reset();
-        des_it.reset();
-        Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> src_demean, des_demean;
-        pcl::demeanPointCloud(src_it, centroid_src, src_demean);
-        pcl::demeanPointCloud(des_it, centroid_des, des_demean);
-
-        Eigen::Matrix<double, 3, 3> H = (src_demean * weight * des_demean.transpose()).topLeftCorner(3, 3);
+        Eigen::Matrix3Xd src_demean(3, src_pts->size()), des_demean(3, des_pts->size());
+        for (std::size_t i = 0; i < src_pts->size(); ++i) {
+            src_demean.col(i) = (*src_pts)[i].getVector3fMap().cast<double>();
+            des_demean.col(i) = (*des_pts)[i].getVector3fMap().cast<double>();
+        }
+        const Eigen::Vector3d centroid_src = src_demean.rowwise().mean();
+        const Eigen::Vector3d centroid_des = des_demean.rowwise().mean();
+        src_demean.colwise() -= centroid_src;
+        des_demean.colwise() -= centroid_des;
+        const Eigen::Matrix3d H = src_demean * weight * des_demean.transpose();
 
         // Compute the Singular Value Decomposition
         Eigen::JacobiSVD<Eigen::Matrix<double, 3, 3> > svd(H, Eigen::ComputeFullU | Eigen::ComputeFullV);
@@ -574,10 +568,10 @@ namespace mac_reg {
         std::vector<MaximalCliqueReg::Corre_3DMatch> correspondence;
         for (int i = 0; i < associations.rows(); i++) {
             MaximalCliqueReg::Corre_3DMatch t;
-            t.src = pcl::PointXYZ(src_nodes[associations(i, 0)]->centroid(0),
+            t.src = g3reg::cloud::PointXYZ(src_nodes[associations(i, 0)]->centroid(0),
                                   src_nodes[associations(i, 0)]->centroid(1),
                                   src_nodes[associations(i, 0)]->centroid(2));
-            t.des = pcl::PointXYZ(tgt_nodes[associations(i, 1)]->centroid(0),
+            t.des = g3reg::cloud::PointXYZ(tgt_nodes[associations(i, 1)]->centroid(0),
                                   tgt_nodes[associations(i, 1)]->centroid(1),
                                   tgt_nodes[associations(i, 1)]->centroid(2));
             t.score = 0;

@@ -7,6 +7,7 @@
 #include "front_end/fcgf.h"
 #include "datasets/datasets_init.h"
 #include <robot_utils/file_manager.h>
+#include "dataset/paths.h"
 
 using namespace g3reg;
 
@@ -20,13 +21,10 @@ namespace fcgf {
             std::string apollo_dir = apollo_data.apollo_sessions[seq];
             return FileManager::JoinPath(FileManager::JoinPath(config.dataset_root, apollo_dir), "correspondences");
         } else if (dataset_name == "kitti") {
-            std::string fcgf_dir = (boost::format("%s/%02d/correspondences") % config.dataset_root % seq).str();
-            return fcgf_dir;
+            return config.dataset_root + "/" + robot_utils::paddedIndex(seq, 2) + "/correspondences";
         } else if (dataset_name == "kitti360") {
-            std::string fcgf_dir = boost::str(
-                    boost::format("%s/data_3d_raw/2013_05_28_drive_%04d_sync/velodyne_points/correspondences") %
-                    config.dataset_root % seq);
-            return fcgf_dir;
+            return config.dataset_root + "/data_3d_raw/" + robot_utils::kitti360DriveName(seq) +
+                   "/velodyne_points/correspondences";
         } else {
             throw std::runtime_error("GetFCGFDir Unknown dataset type");
         }

@@ -4,14 +4,14 @@
 ** email: zqiaoac@connect.ust.hk
 **/
 #include "robot_utils/file_manager.h"
-#include <boost/filesystem.hpp>
+#include <filesystem>
 
 using namespace std;
 
 namespace FileManager{
     bool CreateFile(std::ofstream &ofs, std::string file_path) {
         ofs.close();
-        boost::filesystem::remove(file_path.c_str());
+        std::filesystem::remove(file_path.c_str());
 
         ofs.open(file_path.c_str(), std::ios::out);
         if (!ofs) {
@@ -23,19 +23,19 @@ namespace FileManager{
     }
 
     bool InitDirectory(std::string directory_path) {
-        if (boost::filesystem::is_directory(directory_path)) {
-            boost::filesystem::remove_all(directory_path);
+        if (std::filesystem::is_directory(directory_path)) {
+            std::filesystem::remove_all(directory_path);
         }
 
         return CreateDirectory(directory_path);
     }
 
     bool CreateDirectory(std::string directory_path) {
-        if (!boost::filesystem::is_directory(directory_path)) {
-            boost::filesystem::create_directory(directory_path);
+        if (!std::filesystem::is_directory(directory_path)) {
+            std::filesystem::create_directory(directory_path);
         }
 
-        if (!boost::filesystem::is_directory(directory_path)) {
+        if (!std::filesystem::is_directory(directory_path)) {
             std::cerr << "Cannot create directory: " << directory_path << std::endl;
             return false;
         }
@@ -45,10 +45,10 @@ namespace FileManager{
 
     int CountFiles(std::string directory_path, std::string suffix){
         int count = 0;
-        boost::filesystem::path directory(directory_path);
-        boost::filesystem::directory_iterator end_iter;
-        for (boost::filesystem::directory_iterator iter(directory); iter != end_iter; iter++) {
-            if (boost::filesystem::is_regular_file(iter->status())) {
+        std::filesystem::path directory(directory_path);
+        std::filesystem::directory_iterator end_iter;
+        for (std::filesystem::directory_iterator iter(directory); iter != end_iter; iter++) {
+            if (std::filesystem::is_regular_file(iter->status())) {
                 if (iter->path().extension() == suffix) {
                     count++;
                 }
@@ -58,9 +58,9 @@ namespace FileManager{
     }
 
     std::string JoinPath(std::string path1, std::string path2){
-        boost::filesystem::path p1(path1);
-        boost::filesystem::path p2(path2);
-        boost::filesystem::path p = p1 / p2;
+        std::filesystem::path p1(path1);
+        std::filesystem::path p2(path2);
+        std::filesystem::path p = p1 / p2;
         return p.string();
     }
 }

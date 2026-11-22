@@ -67,7 +67,7 @@ namespace ransac {
             Q.col(1) = tgt_j;
             Q.col(2) = tgt_k;
 
-            Eigen::Matrix4d transform_candidate = gtsam::svdSE3(P, Q);
+            Eigen::Matrix4d transform_candidate = g3reg::svdSE3(P, Q);
             int inliers = 0;
             for (int i = 0; i < num_points; ++i) {
                 Eigen::Vector3d src = src_points[associations(i, 0)];

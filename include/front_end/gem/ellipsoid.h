@@ -8,8 +8,7 @@
 #define SRC_ELLIPSOID_H
 
 #include "front_end/graph_vertex.h"
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
+#include "cloud/point_cloud.h"
 #include "utils/config.h"
 #include "front_end/gem/lineplane_extractor.h"
 #include "utils/evaluation.h"
@@ -20,7 +19,7 @@ namespace g3reg {
     class EllipsoidMatcher {
 
     public:
-//        typedef boost::shared_ptr<pcl::PointCloud<PointT>> PointCloudPtr;
+//        typedef std::shared_ptr<g3reg::cloud::PointCloud<PointT>> PointCloudPtr;
         EllipsoidMatcher() {
             src_ellipsoids_.clear();
             tgt_ellipsoids_.clear();
@@ -28,20 +27,20 @@ namespace g3reg {
             tgt_ellipsoids_vec_.clear();
         }
 
-        EllipsoidMatcher(pcl::PointCloud<pcl::PointXYZ>::Ptr srcPc,
-                         pcl::PointCloud<pcl::PointXYZ>::Ptr tgtPc) {
+        EllipsoidMatcher(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr srcPc,
+                         g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgtPc) {
             srcPc_ = srcPc;
             tgtPc_ = tgtPc;
             EllipsoidMatcher();
         }
 
-        void extractFeatures(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                             pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud);
+        void extractFeatures(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                             g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud);
 
         void associateAdvanced();
 
-        clique_solver::Association matching(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                                            pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+        clique_solver::Association matching(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                                            g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                                             std::vector<clique_solver::GraphVertex::Ptr> &src_nodes,
                                             std::vector<clique_solver::GraphVertex::Ptr> &tgt_nodes);
 
@@ -65,16 +64,16 @@ namespace g3reg {
             return plc_tgt_.getVoxels();
         }
 
-        const pcl::PointCloud<pcl::PointXYZ>::Ptr &getSrcPc() const {
+        const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &getSrcPc() const {
             return srcPc_;
         }
 
-        const pcl::PointCloud<pcl::PointXYZ>::Ptr &getTgtPc() const {
+        const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &getTgtPc() const {
             return tgtPc_;
         }
 
     private:
-        pcl::PointCloud<pcl::PointXYZ>::Ptr srcPc_, tgtPc_;
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr srcPc_, tgtPc_;
         g3reg::PLCExtractor plc_src_, plc_tgt_;
         FeatureSet src_features_, tgt_features_;
         std::vector<std::vector<g3reg::QuadricFeature::Ptr>> src_ellipsoids_vec_, tgt_ellipsoids_vec_;

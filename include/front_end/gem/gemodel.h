@@ -7,15 +7,12 @@
 #ifndef SEMANTIC_FEATURE_H
 #define SEMANTIC_FEATURE_H
 
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
+#include "cloud/point_cloud.h"
 
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues>
 
 #include "utils/config.h"
-#include <pcl/features/moment_of_inertia_estimation.h>
-#include <pcl/common/transforms.h>
 #include "robot_utils/random_utils.h"
 #include "front_end/gem/voxel.h"
 
@@ -26,18 +23,18 @@ namespace g3reg {
         typedef std::shared_ptr<QuadricFeature> Ptr;
 
         QuadricFeature() {
-            cloud_ = pcl::PointCloud<pcl::PointXYZ>::Ptr(new pcl::PointCloud<pcl::PointXYZ>());
+            cloud_ = g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>());
         }
 
         QuadricFeature(Eigen::Vector3d center, Eigen::Matrix3d sigma = Eigen::Matrix3d::Identity()) {
-            cloud_ = pcl::PointCloud<pcl::PointXYZ>::Ptr(new pcl::PointCloud<pcl::PointXYZ>());
+            cloud_ = g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>());
             center_ = center;
             sigma_ = sigma;
         }
 
-        QuadricFeature(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) {
-            cloud_ = pcl::PointCloud<pcl::PointXYZ>::Ptr(new pcl::PointCloud<pcl::PointXYZ>());
-            pcl::copyPointCloud(*cloud, *cloud_);
+        QuadricFeature(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) {
+            cloud_ = g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>());
+            g3reg::cloud::copyPointCloud(*cloud, *cloud_);
             solveCovMat(*cloud_, center_, sigma_);
 
             Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> saes(sigma_);
@@ -59,7 +56,7 @@ namespace g3reg {
 
         FeatureType type() const { return type_; }
 
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud() const { return cloud_; }
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud() const { return cloud_; }
 
         Eigen::Vector3d center_geo() const { return center_geo_; }
 
@@ -71,7 +68,7 @@ namespace g3reg {
 
         void set_center(const Eigen::Vector3d &center) { center_ = center; }
 
-        void setCloud(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) { cloud_ = cloud; }
+        void setCloud(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) { cloud_ = cloud; }
 
         void set_center_geo(const Eigen::Vector3d &center_geo) { center_geo_ = center_geo; }
 
@@ -92,7 +89,7 @@ namespace g3reg {
         clique_solver::GraphVertex::Ptr vertex();
 
     protected:
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_;
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud_;
         Eigen::Matrix3d sigma_; // covariance matrix
         Eigen::Matrix3d umat_, Rwb; // umat_ is the eigen vectors, Rwb is the rotation matrix of bbox
         Eigen::Vector3d lambda_; // eigenvalues, sorted in ascending order
@@ -116,11 +113,11 @@ namespace g3reg {
             sigma_ = sigma;
         }
 
-        LineFeature(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) : QuadricFeature(cloud) {
+        LineFeature(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) : QuadricFeature(cloud) {
             type_ = FeatureType::Line;
         }
 
-        bool Init(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud);
+        bool Init(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud);
 
         Eigen::Vector3d point_a() const { return point_a_; }
 
@@ -141,7 +138,7 @@ namespace g3reg {
             type_ = FeatureType::Cluster;
         }
 
-        ClusterFeature(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) : QuadricFeature(cloud) {
+        ClusterFeature(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) : QuadricFeature(cloud) {
             type_ = FeatureType::Cluster;
             normal_ = Eigen::Vector3d::UnitZ();
         }
@@ -159,7 +156,7 @@ namespace g3reg {
             voxels_.clear();
         }
 
-        SurfaceFeature(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) : QuadricFeature(cloud) {
+        SurfaceFeature(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) : QuadricFeature(cloud) {
             type_ = FeatureType::Plane;
         }
 
@@ -169,7 +166,7 @@ namespace g3reg {
             center_ = center;
             normal_ = normal;
             sigma_ = sigma;
-            cloud_ = pcl::PointCloud<pcl::PointXYZ>::Ptr(new pcl::PointCloud<pcl::PointXYZ>);
+            cloud_ = g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
 
             Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> saes(sigma_);
             lambda_ = saes.eigenvalues();

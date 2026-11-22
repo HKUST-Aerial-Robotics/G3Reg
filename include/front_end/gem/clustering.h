@@ -15,22 +15,22 @@
 
 namespace DCVC {
     template<typename PointT>
-    void Cluster(boost::shared_ptr<pcl::PointCloud<PointT>> cloud,
+    void Cluster(std::shared_ptr<g3reg::cloud::PointCloud<PointT>> cloud,
                  std::vector<g3reg::ClusterFeature::Ptr> &clusters,
                  bool remove_ground = true) {
         double tSrc;
-        pcl::PointCloud<PointT> srcGround;
-        boost::shared_ptr<pcl::PointCloud<PointT>> ptrSrcNonground(new pcl::PointCloud<PointT>);
+        g3reg::cloud::PointCloud<PointT> srcGround;
+        std::shared_ptr<g3reg::cloud::PointCloud<PointT>> ptrSrcNonground(new g3reg::cloud::PointCloud<PointT>);
         if (remove_ground) {
             travel::estimateGround(*cloud, srcGround, *ptrSrcNonground, tSrc);
         } else
             ptrSrcNonground = cloud;
         DCVCCluster<PointT> dcvc(g3reg::config.dcvc_file);
-        std::vector<boost::shared_ptr<pcl::PointCloud<PointT>>> clusters_pcl;
-        dcvc.segmentPointCloud(ptrSrcNonground, clusters_pcl);
+        std::vector<std::shared_ptr<g3reg::cloud::PointCloud<PointT>>> cluster_clouds;
+        dcvc.segmentPointCloud(ptrSrcNonground, cluster_clouds);
         clusters.clear();
-        for (auto &cluster_pcl: clusters_pcl) {
-            g3reg::ClusterFeature::Ptr cluster_feature(new g3reg::ClusterFeature(cluster_pcl));
+        for (auto &cluster_cloud: cluster_clouds) {
+            g3reg::ClusterFeature::Ptr cluster_feature(new g3reg::ClusterFeature(cluster_cloud));
             clusters.push_back(cluster_feature);
         }
     }
@@ -39,48 +39,38 @@ namespace DCVC {
 namespace travel {
     template<typename PointT>
     void
-    Cluster(boost::shared_ptr<pcl::PointCloud<PointT>> cloud_ptr, std::vector<g3reg::ClusterFeature::Ptr> &clusters,
+    Cluster(std::shared_ptr<g3reg::cloud::PointCloud<PointT>> cloud_ptr, std::vector<g3reg::ClusterFeature::Ptr> &clusters,
             bool remove_ground = true) {
         double tSrc;
-        pcl::PointCloud<PointT> srcGround;
-        boost::shared_ptr<pcl::PointCloud<PointT>> ptrSrcNonground(new pcl::PointCloud<PointT>);
+        g3reg::cloud::PointCloud<PointT> srcGround;
+        std::shared_ptr<g3reg::cloud::PointCloud<PointT>> ptrSrcNonground(new g3reg::cloud::PointCloud<PointT>);
         if (remove_ground) {
             travel::estimateGround(*cloud_ptr, srcGround, *ptrSrcNonground, tSrc);
         } else {
             ptrSrcNonground = cloud_ptr;
         }
         travel::ObjectCluster<PointT> travel_object_seg(g3reg::config.travel_file);
-        std::vector<boost::shared_ptr<pcl::PointCloud<PointT>>> clusters_pcl;
-        travel_object_seg.segmentObjects(ptrSrcNonground, clusters_pcl);
+        std::vector<std::shared_ptr<g3reg::cloud::PointCloud<PointT>>> cluster_clouds;
+        travel_object_seg.segmentObjects(ptrSrcNonground, cluster_clouds);
         clusters.clear();
-        for (auto &cluster_pcl: clusters_pcl) {
-            g3reg::ClusterFeature::Ptr cluster_feature(new g3reg::ClusterFeature(cluster_pcl));
+        for (auto &cluster_cloud: cluster_clouds) {
+            g3reg::ClusterFeature::Ptr cluster_feature(new g3reg::ClusterFeature(cluster_cloud));
             clusters.push_back(cluster_feature);
         }
     }
 }
 
-namespace pcl {
+namespace g3reg::cloud {
     template<typename PointT>
-    void Cluster(boost::shared_ptr<pcl::PointCloud<PointT>> cloud,
+    void Cluster(std::shared_ptr<g3reg::cloud::PointCloud<PointT>> cloud,
                  std::vector<g3reg::ClusterFeature::Ptr> &clusters,
                  bool remove_ground = true) {
 
-        pcl::search::KdTree<PointT> kdtree;
-        kdtree.setInputCloud(cloud);
-
-        // 在XY空间上进行聚类
-        pcl::EuclideanClusterExtraction<PointT> cluster;
-        cluster.setClusterTolerance(1.0);
-        cluster.setMinClusterSize(g3reg::config.min_cluster_size);
-        cluster.setSearchMethod(&kdtree);
-        cluster.setInputCloud(cloud);
-        std::vector<pcl::PointIndices> cluster_res;
-        cluster.extract(cluster_res);
+        const auto cluster_res = euclideanClusters<PointT>(cloud, 1.0f, g3reg::config.min_cluster_size);
 
         clusters.clear();
         for (int i = 0; i < cluster_res.size(); ++i) {
-            boost::shared_ptr<pcl::PointCloud<PointT>> plane_ins(new pcl::PointCloud<PointT>());
+            std::shared_ptr<g3reg::cloud::PointCloud<PointT>> plane_ins(new g3reg::cloud::PointCloud<PointT>());
             for (auto &idx: cluster_res[i].indices) {
                 plane_ins->push_back(cloud->points[idx]);
             }

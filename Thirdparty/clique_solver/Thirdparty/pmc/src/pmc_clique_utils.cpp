@@ -51,7 +51,7 @@ int pmc_graph::initial_pruning(pmc_graph& G, int* &pruned, int lb, vector<vector
         if (kcore[kcore_order[i]] == lb)  lb_idx = i;
         if (kcore[kcore_order[i]] <= lb) {
             pruned[kcore_order[i]] = 1;
-            for (long long j = vertices[kcore_order[i]]; j < vertices[kcore_order[i] + 1]; j++) {
+            for (long long j = vertices[kcore_order[i]]; !adj.empty() && j < vertices[kcore_order[i] + 1]; j++) {
                 adj[kcore_order[i]][edges[j]] = false;
                 adj[edges[j]][kcore_order[i]] = false;
             }

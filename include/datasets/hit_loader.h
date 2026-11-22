@@ -7,10 +7,9 @@
 #ifndef SRC_HIT_MULTI_LOADER_H
 #define SRC_HIT_MULTI_LOADER_H
 
-#include <pcl/io/pcd_io.h>
-#include <pcl/point_types.h>
-#include <pcl/point_cloud.h>
-#include <boost/format.hpp>
+#include "cloud/point_cloud.h"
+#include "cloud/pcd.h"
+#include "dataset/paths.h"
 #include "dataloader.h"
 #include <robot_utils/lie_utils.h>
 
@@ -21,17 +20,17 @@ public:
         LOG(INFO) << "Load HIT_MULTI Dataset.";
     }
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) {
-        std::string file_name = boost::str(boost::format("%s/%02d/pcd/%d.pcd") % dataset_root % seq % i);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
-        if (pcl::io::loadPCDFile<pcl::PointXYZ>(file_name, *cloud) == -1) {
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) {
+        std::string file_name = dataset_root + "/" + robot_utils::paddedIndex(seq, 2) + "/pcd/" + std::to_string(i) + ".pcd";
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        if (g3reg::cloud::io::loadPCDFile(file_name, *cloud) == -1) {
             LOG(ERROR) << "Couldn't read file " << file_name;
         }
         return cloud;
     }
 
     void LoadLiDARPoses(std::string dataset_root, int seq) {
-        std::string pose_file = boost::str(boost::format("%s/%02d/poses.txt") % dataset_root % seq);
+        std::string pose_file = dataset_root + "/" + robot_utils::paddedIndex(seq, 2) + "/poses.txt";
         std::ifstream file(pose_file);
         if (!file.is_open()) {
             throw std::runtime_error("Could not open file " + pose_file);

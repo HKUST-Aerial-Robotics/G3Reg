@@ -21,8 +21,8 @@ Eigen::Matrix3Xd Nodes2Matrix(const std::vector<GraphVertex::Ptr> &nodes) {
     return mat;
 }
 
-FeatureMetric FrontEndEval(pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud,
-                           pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud,
+FeatureMetric FrontEndEval(g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud,
+                           g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud,
                            std::tuple<int, int, int> pair_info, Eigen::Matrix4d T_gt) {
 
     FeatureMetric result;

@@ -73,7 +73,7 @@ namespace quatro {
         for (size_t i = 0; i < params_.rotation_max_iterations; ++i) {   //max_iterations  = >rotation_max_iterations
 
             // Fix weights and perform SVD rotation estimation
-            *rotation = gtsam::svdRot2d(src, dst, weights);
+            *rotation = g3reg::svdRot2d(src, dst, weights);
 
             // Calculate residuals squared
             diffs = (dst - (*rotation) * src).array().square();

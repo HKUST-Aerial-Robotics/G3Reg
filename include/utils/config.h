@@ -18,7 +18,7 @@
 #include <string>
 #include <glog/logging.h>
 #include "robot_utils/tic_toc.h"
-#include <pcl/point_types.h>
+#include "cloud/point_cloud.h"
 #include "robot_utils/file_manager.h"
 #include "front_end/graph_vertex.h"
 #include <clique_solver/graph.h>

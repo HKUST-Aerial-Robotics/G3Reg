@@ -5,7 +5,9 @@
 **/
 
 #include "back_end/pagor/registration.h"
+#include <algorithm>
 #include <chrono>
+#include <typeinfo>
 #include <glog/logging.h>
 #include "robot_utils/tic_toc.h"
 #include "back_end/teaser/quatro.h"
@@ -79,7 +81,7 @@ namespace pagor {
 
         // Abort if max max_clique size <= 1
         if (max_clique.size() >= 3) {
-            solution_.candidates[level] = gtsam::gncQuadricsSE3(v1, v2, rotation_pruned_A, T_init);
+            solution_.candidates[level] = g3reg::gncQuadricsSE3(v1, v2, rotation_pruned_A, T_init);
             solution_.valid = true;
             for (size_t i = 0; i < max_clique.size(); ++i) {
                 solution_.inliers(level, max_clique[i]) = true;
@@ -106,7 +108,7 @@ namespace pagor {
 
         // Abort if max max_clique size <= 1
         if (max_clique.size() >= 3) {
-            solution_.candidates[level] = gtsam::gncSE3(rotation_pruned_src, rotation_pruned_dst, T_init);
+            solution_.candidates[level] = g3reg::gncSE3(rotation_pruned_src, rotation_pruned_dst, T_init);
             for (size_t i = 0; i < max_clique.size(); ++i) {
                 solution_.inliers(level, max_clique[i]) = true;
             }
@@ -132,7 +134,7 @@ namespace pagor {
 
         // Abort if max max_clique size <= 1
         if (max_clique.size() >= 3) {
-            solution_.candidates[level] = gtsam::svdSE3(rotation_pruned_src, rotation_pruned_dst);
+            solution_.candidates[level] = g3reg::svdSE3(rotation_pruned_src, rotation_pruned_dst);
             for (size_t i = 0; i < max_clique.size(); ++i) {
                 solution_.inliers(level, max_clique[i]) = true;
             }
@@ -340,26 +342,78 @@ namespace pagor {
     }
 
 
+    namespace {
+        using clique_solver::EllipseVertex;
+        using clique_solver::GraphVertex;
+
+        std::vector<EllipseVertex::Difference> ellipseDifferences(const std::vector<GraphVertex::Ptr> &vertices) {
+            const std::size_t count = vertices.size();
+            std::vector<EllipseVertex::Difference> differences(count * count);
+            for (std::size_t i = 0; i < count; ++i) {
+                const auto &source = static_cast<const EllipseVertex &>(*vertices[i]);
+                for (std::size_t j = i + 1; j < count; ++j) {
+                    const auto &target = static_cast<const EllipseVertex &>(*vertices[j]);
+                    const auto difference = source.differenceTo(target);
+                    differences[i * count + j] = difference;
+                    differences[j * count + i] = difference;
+                }
+            }
+            return differences;
+        }
+    }
+
     void PyramidRegistrationSolver::buildGraphs(const std::vector<clique_solver::GraphVertex::Ptr> &v1,
                                                 const std::vector<clique_solver::GraphVertex::Ptr> &v2) {
         num_corr_ = A_.rows();
         int num_tims = num_corr_ * (num_corr_ - 1) / 2;
 
-        for (int level = 0; level < num_graphs_; ++level) {
-            inlier_graphs_[level].populateVertices(num_corr_);
+        for (auto &graph : inlier_graphs_) {
+            graph.clear();
+            graph.populateVertices(num_corr_);
         }
 
-        robot_utils::TicToc t_graph;
-#pragma omp parallel for default(none) shared(num_corr_, num_tims, v1, v2, inlier_graphs_, A_)
-        for (size_t k = 0; k < num_tims; ++k) {
-            size_t i, j;
-            std::tie(i, j) = clique_solver::k2ij(k, num_corr_);
-            const auto &weights = (*v1[A_(j, 0)] - *v1[A_(i, 0)])->consistent(*(*v2[A_(j, 1)] - *v2[A_(i, 1)]));
-            for (int level = 0; level < num_graphs_; ++level) {
-                if (weights(level) > 0.0) {
+        const auto ellipse_vertex = [](const clique_solver::GraphVertex::Ptr &vertex) {
+            // Custom GraphVertex implementations keep their virtual scoring path.
+            return typeid(*vertex) == typeid(clique_solver::EllipseVertex);
+        };
+        const bool ellipse = std::all_of(v1.begin(), v1.end(), ellipse_vertex) &&
+                             std::all_of(v2.begin(), v2.end(), ellipse_vertex);
+        // Memoize only when correspondences reuse both endpoint sets enough to amortize the tables.
+        const bool reuse = ellipse && std::max(v1.size(), v2.size()) <= static_cast<std::size_t>(num_corr_) / 2;
+        const auto source_differences = reuse ? ellipseDifferences(v1) : std::vector<EllipseVertex::Difference>{};
+        const auto target_differences = reuse ? ellipseDifferences(v2) : std::vector<EllipseVertex::Difference>{};
+#pragma omp parallel for default(none) shared(num_tims, v1, v2, ellipse, reuse, source_differences, target_differences)
+        for (int k = 0; k < num_tims; ++k) {
+            const auto [i, j] = clique_solver::k2ij(k, num_corr_);
+            const int s0 = A_(i, 0), s1 = A_(j, 0);
+            const int t0 = A_(i, 1), t1 = A_(j, 1);
+            const auto &source_start = *v1[s0];
+            const auto &source_end = *v1[s1];
+            const auto &target_start = *v2[t0];
+            const auto &target_end = *v2[t1];
+            if (ellipse) {
+                const auto &end = static_cast<const EllipseVertex &>(source_end);
+                const int first_level = reuse
+                    ? end.firstConsistentLevel(source_differences[s1 * v1.size() + s0],
+                                               target_differences[t1 * v2.size() + t0])
+                    : end.firstConsistentDifferenceLevel(static_cast<const EllipseVertex &>(source_start),
+                                                        static_cast<const EllipseVertex &>(target_end),
+                                                        static_cast<const EllipseVertex &>(target_start));
+                if (first_level >= num_graphs_) continue;
 #pragma omp critical
-                    {
-                        inlier_graphs_[level].addEdge(i, j);
+                {
+                    for (int level = first_level; level < num_graphs_; ++level) {
+                        inlier_graphs_[level].addUniqueEdge(i, j);
+                    }
+                }
+            } else {
+                const auto weights = (source_end - source_start)->consistent(*(target_end - target_start));
+                for (int level = 0; level < num_graphs_; ++level) {
+                    if (weights(level) > 0.0) {
+#pragma omp critical
+                        {
+                            inlier_graphs_[level].addUniqueEdge(i, j);
+                        }
                     }
                 }
             }

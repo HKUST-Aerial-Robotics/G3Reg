@@ -68,7 +68,7 @@ public:
         file.close(); //关闭文件
     }
 
-    virtual pcl::PointCloud<pcl::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) = 0;
+    virtual g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) = 0;
 
     virtual Eigen::Matrix4d getLidarPose(std::string dataset_root, int seq, int frame_id) = 0;
 

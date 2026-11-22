@@ -251,7 +251,7 @@ void teaser::FastGlobalRegistrationSolver::solveForRotation(
         }
 
         // 2. Optimize for Rotation Matrix
-        *rotation = gtsam::svdRot(src, dst, l_pq);
+        *rotation = g3reg::svdRot(src, dst, l_pq);
 
         // update cost
         Eigen::Matrix<double, 3, Eigen::Dynamic> diff = (dst - (*rotation) * src).array().square();
@@ -640,7 +640,7 @@ void teaser::GNCTLSRotationSolver::solveForRotation(
     for (size_t i = 0; i < params_.max_iterations; ++i) {
 
         // Fix weights and perform SVD rotation estimation
-        *rotation = gtsam::svdRot(src, dst, weights);
+        *rotation = g3reg::svdRot(src, dst, weights);
 
         // Calculate residuals squared
         diffs = (dst - (*rotation) * src).array().square();

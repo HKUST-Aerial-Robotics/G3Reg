@@ -143,7 +143,7 @@ namespace BBoxUtils {
 
     // determine the boundary of the plane
     template<typename PointT>
-    RotatedRect fittingBoundary(const pcl::PointCloud<PointT> &cloud,
+    RotatedRect fittingBoundary(const g3reg::cloud::PointCloud<PointT> &cloud,
                                 const Eigen::Vector3d &normal) {
         Eigen::Vector3d basisU, basisV;
         Eigen::Matrix3f basis = orthogonalBasis(basisU, basisV, normal).cast<float>();

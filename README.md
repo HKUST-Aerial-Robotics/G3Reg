@@ -25,6 +25,7 @@
 > IEEE Transactions on Automation Science and Engineering
 
 ### News
+* **`22 Nov 2026`** Optimized PAGOR graph construction reduced average registration time by 25–28% across KITTI-10m, KITTI-LC, and KITTI-360 compared with the previous native build. Recall changed by less than 0.07 percentage points across those runs. On the full KITTI-360 benchmark with four threads, a follow-up optimization cut multi-layer graph construction time by 24.0%, maximum-clique solving time by 13.0%, and overall registration time by a further 8.3% compared with that build. Recall was 81.00% versus 81.03%. Native point-cloud processing and Gaussian GNC-TLS/LM replace PCL and GTSAM. The default build also drops Boost and TBB and requires only Eigen, yaml-cpp, glog, and OpenMP. The optional 3DMAC backend still uses igraph. [Installation guide](docs/install.md)
 * **`03 Apr 2024`:** Accepted by [IEEE TASE](https://ieeexplore.ieee.org/xpl/RecentIssue.jsp?punumber=8856)! 
 * **`19 Dec 2023`:** Conditionally Accept.
 * **`22 Aug 2023`:** We released our paper on Arxiv and submit it to [IEEE TASE](https://ieeexplore.ieee.org/xpl/RecentIssue.jsp?punumber=8856).
@@ -47,9 +48,23 @@
 + **Limitations**: Segment-based matching may be less effective in environments with sparse geometric information, such as areas with dense vegetation. In such scenarios, enhancing segment descriptions through hand-crafted or deep learning-based descriptors is recommended to improve matching accuracy.
 
 ## Getting Started
-- [Installation](docs/install.md)
-- [Demo](docs/demo.md)
-- [Benchmarks](docs/benchmarks.md)
+
+The default pipeline uses GEM + PAGOR with a native Gaussian GNC-TLS/LM solver
+(`tf_solver: gmm_tls`). The C++17 build needs Eigen, yaml-cpp, glog, and OpenMP.
+Point-cloud processing and pose optimization are implemented in the repository.
+3DMAC is an optional benchmark backend with a separate igraph dependency.
+
+After [installing the build dependencies](docs/install.md), build and register
+the bundled Velodyne example.
+
+```sh
+cmake -S . -B build
+cmake --build build -j 4
+./bin/demo_reg configs/apollo_lc_bm/gem_pagor.yaml examples/data/velodyne/source.pcd examples/data/velodyne/target.pcd
+```
+
+Open `Log/demo/preview.html` to inspect the alignment. See the
+[demo guide](docs/demo.md) and [benchmark instructions](docs/benchmarks.md).
 
 ## Qualitative results on datasets
 ### KITTI-08

@@ -39,7 +39,7 @@ namespace g3reg {
         front_end = "gem";
         cluster_mtd = "dcvc";
         back_end = "pagor";
-        tf_solver = "gnc";
+        tf_solver = "gmm_tls";
         verify_mtd = "gem_based";
         robust_kernel = "dcs";
 

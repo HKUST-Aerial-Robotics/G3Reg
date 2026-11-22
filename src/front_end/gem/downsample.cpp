@@ -6,16 +6,16 @@
 //
 #include "front_end/gem/downsample.h"
 
-namespace pcl {
+namespace g3reg::cloud {
 
-    pcl::PointCloud<pcl::PointXYZI>::Ptr toXYZI(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) {
-        pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_i(new pcl::PointCloud<pcl::PointXYZI>);
-        pcl::copyPointCloud(*cloud, *cloud_i);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>::Ptr toXYZI(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) {
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>::Ptr cloud_i(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>);
+        g3reg::cloud::copyPointCloud(*cloud, *cloud_i);
         return cloud_i;
     }
 
-    pcl::PointCloud<pcl::PointXYZI>::Ptr toXYZI(const pcl::PointCloud<pcl::PointXYZL>::Ptr &cloud) {
-        pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_i(new pcl::PointCloud<pcl::PointXYZI>);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>::Ptr toXYZI(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZL>::Ptr &cloud) {
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>::Ptr cloud_i(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>);
         cloud_i->resize(cloud->size());
         for (int i = 0; i < cloud->size(); ++i) {
             cloud_i->points[i].x = cloud->points[i].x;
@@ -26,9 +26,9 @@ namespace pcl {
         return cloud_i;
     }
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr toXYZ(const pcl::PointCloud<pcl::PointXYZL>::Ptr &cloud) {
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_i(new pcl::PointCloud<pcl::PointXYZ>);
-        pcl::copyPointCloud(*cloud, *cloud_i);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr toXYZ(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZL>::Ptr &cloud) {
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud_i(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
+        g3reg::cloud::copyPointCloud(*cloud, *cloud_i);
         return cloud_i;
     }
 }

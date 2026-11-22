@@ -7,10 +7,10 @@
 #ifndef SRC_KITTI_LOADER_H
 #define SRC_KITTI_LOADER_H
 
-#include <pcl/io/pcd_io.h>
-#include <pcl/point_types.h>
-#include <pcl/point_cloud.h>
-#include <boost/format.hpp>
+#include "cloud/point_cloud.h"
+#include "cloud/pcd.h"
+#include "dataset/paths.h"
+#include <filesystem>
 #include "utils/config.h"
 #include "dataset/kitti_utils.h"
 #include "datasets/dataloader.h"
@@ -33,12 +33,12 @@ public:
         return lidar_poses[seq][frame_id];
     }
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) {
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int i) {
         return kitti_utils::GetCloud(dataset_root, seq, i);
     }
 
     void LoadLiDARPoses(std::string dataset_root, int seq) {
-        std::string pose_file = (boost::format("%s/%02d/poses.txt") % g3reg::config.dataset_root % seq).str();
+        std::string pose_file = g3reg::config.dataset_root + "/" + robot_utils::paddedIndex(seq, 2) + "/poses.txt";
         //    read kitti pose txt
         std::fstream f;
         f.open(pose_file, std::ios::in);
@@ -65,7 +65,7 @@ public:
     }
 
     Eigen::Matrix4d GetTr(std::string dataset_root, int seq) {
-        std::string calib_file = boost::str(boost::format("%s/%02d/calib.txt") % dataset_root % seq);
+        std::string calib_file = dataset_root + "/" + robot_utils::paddedIndex(seq, 2) + "/calib.txt";
         std::fstream f;
         f.open(calib_file, std::ios::in);
         if (!f.is_open()) {
@@ -93,13 +93,13 @@ public:
         std::map<int, int> frame_num_map;
         // traverse all sequences
         for (int seq = 0; seq < 11; ++seq) {
-            std::string seq_dir = boost::str(boost::format("%s/%02d") % dataset_dir % seq);
-            std::string velo_dir = boost::str(boost::format("%s/velodyne") % seq_dir);
+            std::string seq_dir = dataset_dir + "/" + robot_utils::paddedIndex(seq, 2);
+            std::string velo_dir = seq_dir + "/velodyne";
             // count the number of bin in velo_dir
             int frame_num = 0;
-            for (boost::filesystem::directory_iterator it(velo_dir);
-                 it != boost::filesystem::directory_iterator(); ++it) {
-                if (boost::filesystem::is_regular_file(*it) && it->path().extension() == ".bin") {
+            for (std::filesystem::directory_iterator it(velo_dir);
+                 it != std::filesystem::directory_iterator(); ++it) {
+                if (std::filesystem::is_regular_file(*it) && it->path().extension() == ".bin") {
                     frame_num++;
                 }
             }

@@ -4,16 +4,14 @@
 ** email: zqiaoac@connect.ust.hk
 **/
 #include "utils/opt_utils.h"
-#include <gtsam/nonlinear/NonlinearFactorGraph.h>
-#include <gtsam/inference/Symbol.h>
-#include <gtsam/nonlinear/Values.h>
-#include <gtsam/nonlinear/GncOptimizer.h>
+#include "robot_utils/lie_utils.h"
 
-using namespace gtsam;
-using namespace g3reg;
-using symbol_shorthand::X;  // pose
+#include <Eigen/Cholesky>
+#include <Eigen/SVD>
+#include <cmath>
+#include <limits>
 
-namespace gtsam {
+namespace g3reg {
 
     /**
      * Helper function to use svd to estimate rotation.
@@ -37,62 +35,6 @@ namespace gtsam {
         }
 
         return V * U.transpose();
-    }
-
-    Eigen::Matrix4d gncQuadricsSE3(const std::vector<g3reg::QuadricFeature::Ptr> &src,
-                                   const std::vector<g3reg::QuadricFeature::Ptr> &tgt,
-                                   clique_solver::Association &assoc, Eigen::Matrix4d init) {
-
-        // Create a factor graph
-        NonlinearFactorGraph graph;
-        Values initial;
-        initial.insert(X(0), Pose3(init));
-        for (int i = 0; i < assoc.rows(); ++i) {
-            QuadricFeature::Ptr src_quadric = src[assoc(i, 0)];
-            QuadricFeature::Ptr tgt_quadric = tgt[assoc(i, 1)];
-            Eigen::Vector3d tgt_center = tgt_quadric->center();
-            Eigen::Vector3d src_center = src_quadric->center();
-            noiseModel::Diagonal::shared_ptr noise = noiseModel::Unit::Create(3);
-            if (src_quadric->type() == FeatureType::Plane && tgt_quadric->type() == FeatureType::Plane) {
-                graph.add(Gaussian2GaussianFactor(X(0), src_center, tgt_center, src_quadric->sigma(),
-                                                  tgt_quadric->sigma(), noise, RegularizationMethod::PLANE));
-            } else if (src_quadric->type() == FeatureType::Line && tgt_quadric->type() == FeatureType::Line) {
-                graph.add(Gaussian2GaussianFactor(X(0), src_center, tgt_center, src_quadric->sigma(),
-                                                  tgt_quadric->sigma(), noise, RegularizationMethod::NONE));
-            } else if (src_quadric->type() == FeatureType::Cluster && tgt_quadric->type() == FeatureType::Cluster) {
-                graph.add(Gaussian2GaussianFactor(X(0), src_center, tgt_center, src_quadric->sigma(),
-                                                  tgt_quadric->sigma(), noise, RegularizationMethod::NONE));
-            } else {
-                std::cerr << "Unknown semantic type!" << std::endl;
-            }
-        }
-
-        LevenbergMarquardtParams params;
-//		params.setMaxIterations(10);
-        GncParams<LevenbergMarquardtParams> gncParams(params);
-//		gncParams.setMaxIterations(10);
-        auto gnc = GncOptimizer<GncParams<LevenbergMarquardtParams>>(graph, initial, gncParams);
-        Values estimate = gnc.optimize();
-        Eigen::Matrix4d T = estimate.at<Pose3>(X(0)).matrix();
-        return T;
-    }
-
-    Eigen::Matrix4d gncSE3(const Eigen::Matrix3Xd &src, const Eigen::Matrix3Xd &tgt, Eigen::Matrix4d init) {
-
-        // Create a factor graph
-        NonlinearFactorGraph graph;
-        Values initial;
-        initial.insert(X(0), Pose3(init));
-        noiseModel::Diagonal::shared_ptr noise = noiseModel::Unit::Create(3);
-        assert(src.cols() == tgt.cols());
-        for (int i = 0; i < src.cols(); ++i) {
-            graph.add(Point2PointFactor(X(0), src.col(i), tgt.col(i), noise));
-        }
-        GncParams<LevenbergMarquardtParams> gncParams;
-        auto gnc = GncOptimizer<GncParams<LevenbergMarquardtParams>>(graph, initial, gncParams);
-        Values estimate = gnc.optimize();
-        Eigen::Matrix4d T = estimate.at<Pose3>(X(0)).matrix();
-        return T;
     }
 
     Eigen::Matrix4d svdSE3(const Eigen::Matrix3Xd &src, const Eigen::Matrix3Xd &tgt) {
@@ -131,111 +73,171 @@ namespace gtsam {
         return V * U.transpose();
     }
 
-    Eigen::Matrix3d normalizeCov(const Eigen::Matrix3d &cov, RegularizationMethod regularization_method) {
-        Eigen::Matrix3d cov_normalized;
-        if (regularization_method == RegularizationMethod::NONE) {
-            cov_normalized = cov;
-        } else if (regularization_method == RegularizationMethod::FROBENIUS) {
-            double lambda = 1e-3;
-            Eigen::Matrix3d C = cov.block<3, 3>(0, 0).cast<double>() + lambda * Eigen::Matrix3d::Identity();
-            Eigen::Matrix3d C_inv = C.inverse();
-            cov_normalized.setZero();
-            cov_normalized.template block<3, 3>(0, 0) = (C_inv / C_inv.norm()).inverse();
-        } else {
-            Eigen::JacobiSVD<Eigen::Matrix3d> svd(cov.block<3, 3>(0, 0), Eigen::ComputeFullU | Eigen::ComputeFullV);
-            Eigen::Vector3d values;
+    namespace {
+        Eigen::Matrix3d planeCovariance(const Eigen::Matrix3d &covariance) {
+            const Eigen::JacobiSVD<Eigen::Matrix3d> svd(covariance, Eigen::ComputeFullU | Eigen::ComputeFullV);
+            return svd.matrixU() * Eigen::Vector3d(1, 1, 1e-3).asDiagonal() * svd.matrixV().transpose();
+        }
 
-            switch (regularization_method) {
-                default:
-                    std::cerr << "here must not be reached" << std::endl;
-                    abort();
-                case RegularizationMethod::PLANE:
-                    values = Eigen::Vector3d(1, 1, 1e-3);
-                    break;
-                case RegularizationMethod::LINE:
-                    values = Eigen::Vector3d(1, 1e-3, 1e-3);
-                    break;
-                case RegularizationMethod::MIN_EIG:
-                    values = svd.singularValues().array().max(1e-3);
-                    break;
-                case RegularizationMethod::NORMALIZED_MIN_EIG:
-                    values = svd.singularValues() / svd.singularValues().maxCoeff();
-                    values = values.array().max(1e-3);
-                    break;
+        using Vector6 = Eigen::Matrix<double, 6, 1>;
+        using Matrix6 = Eigen::Matrix<double, 6, 6>;
+
+        struct PoseMatch {
+            Eigen::Vector3d source;
+            Eigen::Vector3d target;
+            Eigen::Matrix3d source_covariance;
+            Eigen::Matrix3d target_covariance;
+        };
+
+        Eigen::Isometry3d retract(const Eigen::Isometry3d &pose, const Vector6 &step) {
+            const Eigen::Vector3d omega = step.head<3>();
+            const Eigen::Vector3d velocity = step.tail<3>();
+            const double angle = omega.norm();
+            Eigen::Isometry3d delta = Eigen::Isometry3d::Identity();
+            if (angle > 0) delta.linear() = Eigen::AngleAxisd(angle, omega / angle).toRotationMatrix();
+            if (angle > 1e-8) {
+                const Eigen::Vector3d perpendicular = omega.cross(velocity);
+                delta.translation() = (perpendicular - delta.linear() * perpendicular +
+                                       omega * omega.dot(velocity)) / (angle * angle);
+            } else {
+                delta.translation() = velocity + 0.5 * omega.cross(velocity);
             }
-
-            cov_normalized.setZero();
-            cov_normalized.template block<3, 3>(0, 0) = svd.matrixU() * values.asDiagonal() * svd.matrixV().transpose();
+            return pose * delta;
         }
-        return cov_normalized;
+
+        Eigen::Matrix3d covariance(const PoseMatch &match, const Eigen::Matrix3d &rotation) {
+            return rotation * match.source_covariance * rotation.transpose() + match.target_covariance;
+        }
+
+        double factorCost(const PoseMatch &match, const Eigen::Isometry3d &pose, bool gaussian) {
+            const Eigen::Vector3d residual = pose * match.source - match.target;
+            if (!gaussian) return 0.5 * residual.squaredNorm();
+            const Eigen::LLT<Eigen::Matrix3d> factor(covariance(match, pose.linear()));
+            if (factor.info() != Eigen::Success) return std::numeric_limits<double>::infinity();
+            return 0.5 * residual.dot(factor.solve(residual));
+        }
+
+        double weightedPoseCost(const std::vector<PoseMatch> &matches, const Eigen::VectorXd &weights,
+                                const Eigen::Isometry3d &pose, bool gaussian) {
+            double cost = 0;
+            for (std::size_t i = 0; i < matches.size(); ++i)
+                if (weights[i] != 0) cost += weights[i] * factorCost(matches[i], pose, gaussian);
+            return cost;
+        }
+
+        Eigen::Isometry3d solveLM(const std::vector<PoseMatch> &matches, const Eigen::VectorXd &weights,
+                                 Eigen::Isometry3d pose, bool gaussian) {
+            constexpr double tolerance = 1e-5;
+            double lambda = 1e-5;
+            double cost = weightedPoseCost(matches, weights, pose, gaussian);
+            for (int iter = 0; iter < 100 && cost > 0 && std::isfinite(cost); ++iter) {
+                Matrix6 hessian = Matrix6::Zero();
+                Vector6 gradient = Vector6::Zero();
+                for (std::size_t i = 0; i < matches.size(); ++i) {
+                    if (weights[i] == 0) continue;
+                    const auto &match = matches[i];
+                    const Eigen::Vector3d residual = pose * match.source - match.target;
+                    Eigen::Matrix<double, 3, 6> jacobian;
+                    jacobian.leftCols<3>() = -pose.linear() * robot_utils::skewSymmetric(match.source);
+                    jacobian.rightCols<3>() = pose.linear();
+                    if (gaussian) {
+                        // Match the original linearization. The covariance is
+                        // held fixed in the Jacobian and recomputed at each trial pose.
+                        const Eigen::LLT<Eigen::Matrix3d> factor(covariance(match, pose.linear()));
+                        if (factor.info() != Eigen::Success) return pose;
+                        hessian.noalias() += weights[i] * jacobian.transpose() * factor.solve(jacobian);
+                        gradient.noalias() += weights[i] * jacobian.transpose() * factor.solve(residual);
+                    } else {
+                        hessian.noalias() += weights[i] * jacobian.transpose() * jacobian;
+                        gradient.noalias() += weights[i] * jacobian.transpose() * residual;
+                    }
+                }
+
+                bool accepted = false;
+                do {
+                    Matrix6 damped = hessian;
+                    damped.diagonal().array() += lambda;
+                    const Vector6 step = damped.llt().solve(-gradient);
+                    const double predicted = -gradient.dot(step) - 0.5 * step.dot(hessian * step);
+                    if (step.allFinite() && predicted >= 0) {
+                        const auto trial = retract(pose, step);
+                        const double next_cost = weightedPoseCost(matches, weights, trial, gaussian);
+                        const double change = cost - next_cost;
+                        if (predicted > std::numeric_limits<double>::epsilon() * cost &&
+                            change / predicted > 1e-3) {
+                            pose = trial;
+                            if (change < tolerance || change < tolerance * cost) return pose;
+                            cost = next_cost;
+                            lambda /= 10;
+                            accepted = true;
+                        } else if (std::abs(change) < tolerance * cost) return pose;
+                    }
+                    if (!accepted) lambda *= 10;
+                } while (!accepted && lambda < 1e5);
+                if (!accepted) break;
+            }
+            return pose;
+        }
+
+        Eigen::Matrix4d solveGncTls(const std::vector<PoseMatch> &matches, const Eigen::Matrix4d &initial,
+                                   bool gaussian) {
+            // Half of the 99th percentile of chi-squared with 3 degrees of freedom.
+            constexpr double threshold = 5.672433365072186;
+            const Eigen::Isometry3d start(initial);
+            Eigen::VectorXd weights = Eigen::VectorXd::Ones(matches.size());
+            auto pose = solveLM(matches, weights, start, gaussian);
+            double mu = std::numeric_limits<double>::infinity();
+            for (const auto &match : matches) {
+                const double excess = 2 * factorCost(match, start, gaussian) - threshold;
+                if (excess > 0) mu = std::min(mu, threshold / excess);
+            }
+            if (!std::isfinite(mu) || mu <= 0) return pose.matrix();
+
+            double cost = weightedPoseCost(matches, weights, pose, gaussian);
+            for (int iter = 0; iter < 100; ++iter) {
+                const double lower = threshold * mu / (mu + 1);
+                const double upper = threshold * (mu + 1) / mu;
+                bool binary = true;
+                for (std::size_t i = 0; i < matches.size(); ++i) {
+                    const double err = factorCost(matches[i], pose, gaussian);
+                    if (err >= upper) weights[i] = 0;
+                    else if (err <= lower) weights[i] = 1;
+                    else weights[i] = std::sqrt(threshold * mu * (mu + 1) / err) - mu;
+                    binary &= std::abs(weights[i] - std::round(weights[i])) <= 1e-4;
+                }
+                // Match the original GNC implementation's restart from the SVD pose.
+                pose = solveLM(matches, weights, start, gaussian);
+                const double next_cost = weightedPoseCost(matches, weights, pose, gaussian);
+                if (binary || std::abs(next_cost - cost) / std::max(cost, 1e-7) < 1e-5) break;
+                cost = next_cost;
+                mu *= 1.4;
+            }
+            return pose.matrix();
+        }
     }
 
-
-    Vector Point2PointFactor::evaluateError(const Pose3 &X, boost::optional<Matrix &> H) const {
-        const gtsam::Rot3 &R = X.rotation();
-        gtsam::Vector3 mx = R * msrc_ + X.translation();
-        gtsam::Vector3 error = mx - mtgt_;
-        if (H) {
-            *H = gtsam::Matrix(3, 6);
-            (*H).block(0, 0, 3, 3) = -X.rotation().matrix() * skewSymmetric(msrc_);
-            (*H).block(0, 3, 3, 3) = X.rotation().matrix();
+    Eigen::Matrix4d gncQuadricsSE3(const std::vector<QuadricFeature::Ptr> &src,
+                                   const std::vector<QuadricFeature::Ptr> &tgt,
+                                   clique_solver::Association &assoc, Eigen::Matrix4d initial) {
+        std::vector<PoseMatch> matches;
+        matches.reserve(assoc.rows());
+        for (Eigen::Index i = 0; i < assoc.rows(); ++i) {
+            const auto &source = *src[assoc(i, 0)];
+            const auto &target = *tgt[assoc(i, 1)];
+            if (source.type() != target.type()) continue;
+            const bool plane = source.type() == FeatureType::Plane;
+            matches.push_back({source.center(), target.center(), plane ? planeCovariance(source.sigma()) : source.sigma(),
+                               plane ? planeCovariance(target.sigma()) : target.sigma()});
         }
-        return error;
+        return solveGncTls(matches, initial, true);
     }
 
-    Vector Point2PlaneFactor::evaluateError(const Pose3 &X, boost::optional<Matrix &> H) const {
-        const gtsam::Rot3 &R = X.rotation();
-        gtsam::Vector3 mx = R * msrc_ + X.translation();
-        gtsam::Vector1 error((mx - mtgt_).dot(mnormal_));
-        if (H) {
-            *H = gtsam::Matrix(3, 6);
-            (*H).block(0, 0, 3, 3) = -X.rotation().matrix() * skewSymmetric(msrc_);
-            (*H).block(0, 3, 3, 3) = X.rotation().matrix();
-            (*H) = mnormal_.transpose() * (*H);
-        }
-        return error;
-    }
-
-    Vector Point2LineFactor::evaluateError(const Pose3 &X, boost::optional<Matrix &> H) const {
-        const gtsam::Rot3 &R = X.rotation();
-        gtsam::Vector3 mx = R * msrc_ + X.translation();
-        gtsam::Vector3 error = (Eigen::Matrix3d::Identity() - mdirection_ * mdirection_.transpose()) * (mx - mtgt_);
-        if (H) {
-            *H = gtsam::Matrix(3, 6);
-            (*H).block(0, 0, 3, 3) = -X.rotation().matrix() * skewSymmetric(msrc_);
-            (*H).block(0, 3, 3, 3) = X.rotation().matrix();
-            (*H) = (Eigen::Matrix3d::Identity() - mdirection_ * mdirection_.transpose()) * (*H);
-        }
-        return error;
-    }
-
-    Vector Gaussian2GaussianFactor::evaluateError(const Pose3 &X, boost::optional<Matrix &> H) const {
-        const gtsam::Rot3 &R = X.rotation();
-        Eigen::Matrix3d cov = R.matrix() * m_cov1 * R.matrix().transpose() + m_cov2;
-        Eigen::Vector3d mx = R * m_c1 + X.translation();
-        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(cov);
-        const Eigen::Matrix3d sqrtMahalanobis =
-                es.eigenvalues().cwiseInverse().cwiseSqrt().asDiagonal() * es.eigenvectors().transpose();
-        gtsam::Vector3 error = sqrtMahalanobis * (mx - m_c2);
-        if (H) {
-            *H = gtsam::Matrix(3, 6);
-            (*H).block(0, 0, 3, 3) = -X.rotation().matrix() * skewSymmetric(m_c1);
-            (*H).block(0, 3, 3, 3) = X.rotation().matrix();
-            (*H) = sqrtMahalanobis * (*H);
-        }
-        return error;
-    }
-
-    Vector Point2GaussianFactor::evaluateError(const Pose3 &X, boost::optional<Matrix &> H) const {
-        const gtsam::Rot3 &R = X.rotation();
-        Eigen::Vector3d mx = R * m_c1 + X.translation();
-        gtsam::Vector3 error = m_sqrtMahalanobis * (mx - m_c2);
-        if (H) {
-            *H = gtsam::Matrix(3, 6);
-            (*H).block(0, 0, 3, 3) = -X.rotation().matrix() * skewSymmetric(m_c1);
-            (*H).block(0, 3, 3, 3) = X.rotation().matrix();
-            (*H) = m_sqrtMahalanobis * (*H);
-        }
-        return error;
+    Eigen::Matrix4d gncSE3(const Eigen::Matrix3Xd &src, const Eigen::Matrix3Xd &tgt, Eigen::Matrix4d initial) {
+        assert(src.cols() == tgt.cols());
+        std::vector<PoseMatch> matches;
+        matches.reserve(src.cols());
+        for (Eigen::Index i = 0; i < src.cols(); ++i)
+            matches.push_back({src.col(i), tgt.col(i), Eigen::Matrix3d::Zero(), Eigen::Matrix3d::Identity()});
+        return solveGncTls(matches, initial, false);
     }
 }

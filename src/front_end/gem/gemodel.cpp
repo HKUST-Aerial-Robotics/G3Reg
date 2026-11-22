@@ -82,7 +82,7 @@ namespace g3reg {
         umat_ = T.block<3, 3>(0, 0) * umat_;
         normal_ = T.block<3, 3>(0, 0) * normal_;
         direction_ = T.block<3, 3>(0, 0) * direction_;
-        pcl::transformPointCloud(*cloud_, *cloud_, T);
+        g3reg::cloud::transformPointCloud(*cloud_, *cloud_, T);
     }
 
     clique_solver::GraphVertex::Ptr QuadricFeature::vertex() {
@@ -103,7 +103,7 @@ namespace g3reg {
         return vertex;
     }
 
-    bool LineFeature::Init(const pcl::PointCloud<pcl::PointXYZ>::Ptr &cloud) {
+    bool LineFeature::Init(const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr &cloud) {
         cloud_ = cloud;
 
         solveCovMat(*cloud_, center_, sigma_);
@@ -124,9 +124,9 @@ namespace g3reg {
 
     LineFeature::Ptr LineFeature::Random() {
         Eigen::Vector3d p1 = robot_utils::randomTranslation(1.0), p2 = robot_utils::randomTranslation(1.0);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         for (int i = 0; i < 20; ++i) {
-            pcl::PointXYZ point;
+            g3reg::cloud::PointXYZ point;
             point.x = p1(0) + (p2(0) - p1(0)) * i / 20.0;
             point.y = p1(1) + (p2(1) - p1(1)) * i / 20.0;
             point.z = p1(2) + (p2(2) - p1(2)) * i / 20.0;
@@ -213,13 +213,13 @@ namespace g3reg {
     }
 
     SurfaceFeature::Ptr SurfaceFeature::Random() {
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         Eigen::Vector3d p1 = robot_utils::randomTranslation(1.0), p2 = robot_utils::randomTranslation(
                 1.0), p3 = robot_utils::randomTranslation(1.0);
         for (int i = 0; i < 100; ++i) {
             Eigen::Vector2d weight = robot_utils::randomTranslation(1.0).head(2);
             Eigen::Vector3d point = weight(0) * p1 + weight(1) * p2 + (1 - weight(0) - weight(1)) * p3;
-            pcl::PointXYZ p;
+            g3reg::cloud::PointXYZ p;
             p.x = point(0);
             p.y = point(1);
             p.z = point(2);
@@ -230,11 +230,11 @@ namespace g3reg {
     }
 
     ClusterFeature::Ptr ClusterFeature::Random() {
-        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         Eigen::Vector3d scale = robot_utils::randomTranslation(1.0);
         for (int i = 0; i < 20; ++i) {
             Eigen::Vector3d point = robot_utils::randomTranslation(1.0).cwiseProduct(scale);
-            pcl::PointXYZ p;
+            g3reg::cloud::PointXYZ p;
             p.x = point(0);
             p.y = point(1);
             p.z = point(2);

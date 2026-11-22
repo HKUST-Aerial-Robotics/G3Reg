@@ -1,3 +1,4 @@
+#include <iomanip>
 #include "utils/config.h"
 #include <iostream>
 #include <string>
@@ -27,9 +28,9 @@ int main(int argc, char **argv) {
     std::map<int, Evaluation> eval_seq_map;
     for (auto &item: items) {
 
-        pcl::PointCloud<pcl::PointXYZ>::Ptr src_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq,
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr src_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq,
                                                                                  item.src_idx);
-        pcl::PointCloud<pcl::PointXYZ>::Ptr tgt_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq_db,
+        g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr tgt_cloud = dataloader_ptr->GetCloud(config.dataset_root, item.seq_db,
                                                                                  item.tgt_idx);
         FRGresult solution = g3reg::GlobalRegistration(src_cloud, tgt_cloud,
                                                        std::make_tuple(item.seq, item.src_idx, item.tgt_idx));

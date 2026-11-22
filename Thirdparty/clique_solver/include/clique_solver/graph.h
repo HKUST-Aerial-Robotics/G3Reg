@@ -17,7 +17,7 @@
 
 #include "macros.h"
 #include <fstream>
-#include <boost/shared_ptr.hpp>
+#include <memory>
 
 namespace clique_solver {
 
@@ -39,7 +39,7 @@ namespace clique_solver {
     class Graph {
 
     public:
-        using Ptr = boost::shared_ptr<Graph>;
+        using Ptr = std::shared_ptr<Graph>;
 
         Graph() : num_edges_(0) {
             use_adj_matrix_ = false;
@@ -130,6 +130,11 @@ namespace clique_solver {
                 TEASER_DEBUG_ERROR_MSG("Edge exists.");
                 return;
             }
+            addUniqueEdge(vertex_1, vertex_2);
+        }
+
+        // Use when each unordered pair is generated exactly once.
+        void addUniqueEdge(int vertex_1, int vertex_2) {
             adj_list_[vertex_1].push_back(vertex_2);
             adj_list_[vertex_2].push_back(vertex_1);
             num_edges_++;

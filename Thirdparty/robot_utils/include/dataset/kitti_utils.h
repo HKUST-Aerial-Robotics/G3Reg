@@ -5,27 +5,26 @@
 **/
 #pragma once
 #include <string>
-#include <pcl/point_cloud.h>
-#include <pcl/point_types.h>
+#include "cloud/point_cloud.h"
 
 namespace kitti_utils {
 
-    pcl::PointCloud<pcl::PointXYZI>::Ptr ReadCloudBin(std::string bin_path);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>::Ptr ReadCloudBin(std::string bin_path);
     
     std::string GetPCDPath(std::string dataset_root, int seq, int frame_id);
 
     std::string GetLabelPath(std::string dataset_root, int seq, int frame_id, std::string label_dir = "labels");
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int frame_id);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr GetCloud(std::string dataset_root, int seq, int frame_id);
 
-    pcl::PointCloud<pcl::PointXYZL>::Ptr GetCloud(std::string dataset_root, int seq, int frame_id, std::string label_dir);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZL>::Ptr GetCloud(std::string dataset_root, int seq, int frame_id, std::string label_dir);
 
-    pcl::PointCloud<pcl::PointXYZI>::Ptr GetCloudI(std::string dataset_root, int seq, int frame_id);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZI>::Ptr GetCloudI(std::string dataset_root, int seq, int frame_id);
 
     void SaveSemLabel(std::string dataset_root, int seq, int frame_id,
-                      const pcl::PointCloud<pcl::PointXYZL>::Ptr &cloud, std::string label_dir = "labels");
+                      const g3reg::cloud::PointCloud<g3reg::cloud::PointXYZL>::Ptr &cloud, std::string label_dir = "labels");
 
-    pcl::PointCloud<pcl::PointXYZ>::Ptr ReadCloudXYZ(std::string bin_path);
+    g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr ReadCloudXYZ(std::string bin_path);
 
     Eigen::Matrix4d GetTr(std::string dataset_root, int seq);
 

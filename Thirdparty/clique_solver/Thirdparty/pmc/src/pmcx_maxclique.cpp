@@ -187,6 +187,13 @@ int pmcx_maxclique::search_dense(pmc_graph& G, vector<int>& sol) {
 
     // initial pruning
     int lb_idx = G.initial_pruning(G, pruned, lb, adj);
+    if (adj.empty()) {
+        // Build search scratch from the pruned CSR when the caller did not supply a matrix.
+        const double adjacency_start = get_time();
+        G.create_adj();
+        adj.swap(G.adj);
+        sec += get_time() - adjacency_start; // Adjacency construction is outside the search budget.
+    }
 
     // set to worst case bound of cores/coloring
     vector<Vertex> P, T;

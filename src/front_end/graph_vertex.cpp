@@ -28,41 +28,49 @@ namespace clique_solver {
         return std::min({upper_bound1, upper_bound2});
     }
 
-    Eigen::VectorXd EllipseVertex::consistent(const GraphVertex &other) {
-        const double &v1i_dist = this->norm();
-        const double &v2i_dist = other.norm();
-        if (v1i_dist < 1e-6 || v2i_dist < 1e-6)
-            return Eigen::VectorXd::Zero(num_graphs());
+    int EllipseVertex::firstConsistentLevel(const Eigen::Vector3d &source, const Eigen::Vector3d &target,
+                                             const Eigen::Matrix3d &source_cov, const Eigen::Matrix3d &target_cov,
+                                             double source_bound, double target_bound) const {
+        const double source_dist = source.norm();
+        const double target_dist = target.norm();
+        if (source_dist < 1e-6 || target_dist < 1e-6) return num_graphs();
 
-//        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es1(covariance);
-//        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es2(other.covariance);
-        //const double spec_radius1 = es1.eigenvalues().maxCoeff();
-        //const double spec_radius2 = es2.eigenvalues().maxCoeff();
-        const double spec_radius1 = std::min({upper_rho(covariance), vertex_info_.prior_bound});
-        const double spec_radius2 = std::min({upper_rho(other.covariance), other.vertex_info_.prior_bound});
+        return firstConsistentLevel({source_dist, std::min(upper_rho(source_cov), source_bound)},
+                                    {target_dist, std::min(upper_rho(target_cov), target_bound)});
+    }
 
-        // consistency score
-        const double c = std::abs(v1i_dist - v2i_dist);
-        Eigen::VectorXd prob = Eigen::VectorXd::Zero(num_graphs());
-        // noise bound vector is in ascending order
+    EllipseVertex::Difference EllipseVertex::differenceTo(const EllipseVertex &other) const {
+        const double distance = (centroid - other.centroid).norm();
+        if (distance < 1e-6) return {distance, 0};
+        const double bound = vertex_info_.prior_bound + other.vertex_info_.prior_bound;
+        return {distance, std::min(upper_rho(covariance + other.covariance), bound)};
+    }
+
+    int EllipseVertex::firstConsistentLevel(const Difference &source, const Difference &target) const {
+        if (source.distance < 1e-6 || target.distance < 1e-6) return num_graphs();
+        const double difference = std::abs(source.distance - target.distance);
         for (int level = 0; level < num_graphs(); ++level) {
-
-            const double &chi_square = vertex_info_.noise_bound_vec[level];
-            const double &upper_bound1 = sqrt(spec_radius1 * chi_square);
-            const double &upper_bound2 = sqrt(spec_radius2 * chi_square);
-            const double &beta = upper_bound1 + upper_bound2;
-
-            if (c < beta) {
-                prob(level) = 0.99;
-                for (int j = level + 1; j < num_graphs(); ++j) {
-                    prob(j) = prob(level);
-                }
-                break;
-            } else {
-                prob(level) = 0.0;
-            }
+            const double chi_square = vertex_info_.noise_bound_vec[level];
+            const double beta = std::sqrt(source.radius * chi_square) + std::sqrt(target.radius * chi_square);
+            if (difference < beta) return level;
         }
-        return prob;
+        return num_graphs();
+    }
+
+    Eigen::VectorXd EllipseVertex::consistent(const GraphVertex &other) {
+        const int level = firstConsistentLevel(centroid, other.centroid, covariance, other.covariance,
+                                               vertex_info_.prior_bound, other.vertex_info_.prior_bound);
+        Eigen::VectorXd probabilities = Eigen::VectorXd::Zero(num_graphs());
+        probabilities.tail(num_graphs() - level).setConstant(0.99);
+        return probabilities;
+    }
+
+    int EllipseVertex::firstConsistentDifferenceLevel(const EllipseVertex &source_start, const EllipseVertex &target_end,
+                                                       const EllipseVertex &target_start) const {
+        return firstConsistentLevel(centroid - source_start.centroid, target_end.centroid - target_start.centroid,
+                                    covariance + source_start.covariance, target_end.covariance + target_start.covariance,
+                                    vertex_info_.prior_bound + source_start.vertex_info_.prior_bound,
+                                    target_end.vertex_info_.prior_bound + target_start.vertex_info_.prior_bound);
     }
 
     GraphVertex::Ptr GaussianVertex::operator-(const GraphVertex &other) const {

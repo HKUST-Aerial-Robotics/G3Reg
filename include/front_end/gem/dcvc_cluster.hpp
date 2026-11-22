@@ -19,9 +19,8 @@
 
 #include <unordered_map>
 
-#include <pcl/segmentation/extract_clusters.h>
-#include <pcl/filters/voxel_grid.h>
-#include <pcl/common/common.h>
+#include "cloud/point_cloud.h"
+#include "cloud/filters.h"
 #include <yaml-cpp/yaml.h>
 
 template<typename PointT>
@@ -37,7 +36,7 @@ public:
         double max_range = 120;
         double min_range = 0.5;
     };
-    using PointCloudPtr = boost::shared_ptr<pcl::PointCloud<PointT>>;
+    using PointCloudPtr = std::shared_ptr<g3reg::cloud::PointCloud<PointT>>;
 
 private:
 
@@ -45,7 +44,6 @@ private:
 
     // DBScan/Hierarchical DBScan related
     PointCloudPtr cloud_;
-    pcl::EuclideanClusterExtraction<pcl::PointXYZ> ec_;
     std::vector<PointCloudPtr> clusters_;
 
     // curved voxelization related
@@ -80,7 +78,7 @@ public:
     PointCloudPtr sem_cloud_in;
 
     DCVCCluster(DCVCParam &params) {
-        cloud_.reset(new pcl::PointCloud<pcl::PointXYZ>);
+        cloud_.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         params_ = params;
         clusters_.clear();
     }
@@ -96,13 +94,13 @@ public:
         params_.min_range = get(config_node, "dcvc", "min_range", 0.5);
         params_.minSeg = get(config_node, "dcvc", "min_cluster_size", 20);
 
-        cloud_.reset(new pcl::PointCloud<pcl::PointXYZ>);
+        cloud_.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
         clusters_.clear();
     }
 
     /** \brief Empty destructor */
     ~DCVCCluster() {
-        cloud_.reset(new pcl::PointCloud<pcl::PointXYZ>);
+        cloud_.reset(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
     }
 
     // following code for dynamic voxel segmentation
@@ -110,7 +108,7 @@ public:
         if (input_sem_cloud->size() == 0) {
             return false;
         }
-        pcl::copyPointCloud(*input_sem_cloud, *cloud_);
+        g3reg::cloud::copyPointCloud(*input_sem_cloud, *cloud_);
         // step1, scan->polar coordinate
         convert2polar();
 
@@ -355,7 +353,7 @@ public:
 
         for (auto &it: label2segIndex) {
             if (it.second.size() >= params_.minSeg) {
-                pcl::PointCloud<pcl::PointXYZ>::Ptr cur_cloud(new pcl::PointCloud<pcl::PointXYZ>);
+                g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>::Ptr cur_cloud(new g3reg::cloud::PointCloud<g3reg::cloud::PointXYZ>);
                 for (auto &idx: it.second) {
                     // cur_cloud->points.emplace_back(cloud_->points[idx]);
                     cur_cloud->points.push_back(cloud_->points[idx]);
